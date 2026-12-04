@@ -1,0 +1,306 @@
+schema_version = 1
+
+# Porting record for fuxi (Xiaomi 13, SM8550 v2) against the arm64e generation: iPadOS 27.0.1
+# (24A446) and macOS 27.3 (26C5035r).
+#
+# Every area is `planned`. No build, boot or hardware measurement was made from this repository: it is
+# a draft assembled on a Windows host without Xcode, without the macOS toolchain and without the phone.
+# The findings below are therefore not this repository's results. Each finding names the board and
+# revision it comes from, and the evidence entries point at the published source records. Nothing is
+# reported as host-verified or device-verified here, because nothing was run.
+#
+# The one fuxi port with device evidence is OddlyLabs/unixnu-fuxi at 78f30b6 (iPadOS 17.7.11, arm64).
+# The one SM8550 board with a working macOS 27 profile is UniXNU-sheng at c8f92b2. This record treats
+# them as two separate sources and never transfers a result from one board to the other.
+
+[device]
+name = "fuxi"
+soc = "SM8550"
+os_profile = "ipados-27.0.1-24A446"
+summary = "Xiaomi 13 (fuxi, SM8550 v2): draft port to the arm64e iPadOS 27 and macOS 27 profiles. No host build and no device run yet."
+
+[[area]]
+id = "configuration"
+status = "planned"
+components = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink", "DarwinBoot"]
+paths = ["board.toml", "feeds.toml", "configs/**", ".github/**", ".gitignore", "patches/**"]
+inputs = ["Stock kernel source and device tree for fuxi (SM8550 v2, soc_id 519).", "The arm64e OS profiles in UniXNU: ipados-27.0.1-24A446 and macos-27.3-26C5035r.", "The fuxi fork's component catalog, which is the only catalog that carries FuxiFtsTouch and the fuxi boot-image options."]
+configuration = ["[board] os_profile = ipados-27.0.1-24A446, example = true.", "[package.defconfig] maps the two 27 profiles to fuxi_ipados27_defconfig and fuxi_macos_defconfig.", "[kernel] patch_series uses the soc: and device: xnu-12377 series, as both 27 profiles do.", "[os_overrides.\"macos-27.3-26C5035r\"] replaces components, kernel archives, payload size, kernel arguments, ADT identity and runtime inputs."]
+procedure = ["./unixnu defconfig fuxi_ipados27_defconfig -D ../unixnu-fuxi", "./unixnu status --json (expect unresolved sources: FuxiFtsTouch, the 27 board scripts, the arm64e patch series)"]
+findings = ["The 27 generation has no arm64 fallback: iOS and iPadOS 27 are arm64e only, which needs FEAT_PAuth with address and generic keys on every enabled CPU and a hypervisor that leaves PAC usable (docs/porting/arm64e). SM8550 is a v9-class SoC and sheng runs the same profiles, but the requirement checks have not been run on fuxi.", "UniXNU has no iPhone iOS 27 profile. The only 27-generation profile is iPadOS 27.0.1 24A446 (iPad17,3, chip_id 33090). Targeting \"iOS 27\" on a phone therefore means this iPadOS userland until an ios-27 profile is authored (docs/GAPS.md G1).", "The fuxi iPadOS 17 port pinned UniXNU-sm8550-common at 23b2049; the 26/27 series live under that repository's patches/xnu-12377, which is why feeds.toml pins 2dc650c instead.", "The two target profiles live in different trees (docs/TREES.md): the fuxi fork has the iPadOS 27 profile, FuxiFtsTouch and the text_offset / payload = \"image\" boot-image options but no macOS profile; upstream has the macOS profile and the QcomBaseband/QcomDwc3/QcaBluetooth components but neither FuxiFtsTouch nor those options. One board serving both profiles needs the reconciliation described there.", "Both sheng 27 defconfigs are byte-identical apart from the Data volume UUID, so the macOS and iPadOS 27 kernel feature sets are the same; the difference is in the payload, ADT and userland.", "Every cross-repository reference in board.toml resolves against the pinned trees: 76 references (config fragments, patch series, DTS labels of both profiles, archive scripts, component ids) resolve against UniXNU 8542980 and UniXNU-sm8550-common 2dc650c, with FuxiFtsTouch supplied by patches/upstream/0002. Two namespaces needed care: os: is profile-relative, so the macOS override resolves under profiles/os/macos-27.3-26C5035r while the board default is ipados-27.0.1-24A446; and firmware.dsc resolves inside the uefi-fuxi checkout, which is not one of the three trees (scripts/audit-references.py).",]
+completion = ["All source pins resolve; every selected component has a record; status shows the intended overrides and patch order."]
+limits = ["The board is marked example = true, so the build driver refuses to produce an image.", "The [kernel] archive list contains only archives that exist; the 27-specific board scripts are missing (G4-G7).", "No arm64e requirement check has been run on fuxi hardware (G3).", "No single checkout resolves both profiles yet (G11)."]
+next_action = ["Run the arm64e requirement checks on the device (ID_AA64ISAR1_EL1/ID_AA64ISAR2_EL1, writable APIAKey/APIBKey/APDAKey/APDBKey/APGAKey, PACIA/AUTIA at EL1 and EL0) and record the results here before any 27 image is built."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/arm64e", result = "States that iOS and iPadOS 27 are arm64e only, lists the four requirement checks, and lists sheng as the only SM8550 device on the 27 profiles." },
+  { kind = "source", reference = "https://github.com/OddlyLabs/unixnu-fuxi/blob/78f30b651c0ca6ea325682832bb25767523212f5/board.toml", result = "The fuxi iPadOS 17 board file: SM8550, kit fuxi, sm8550 source pin, the four fuxi boot arguments and the 0x130000000 DarwinBoot window." },
+  { kind = "source", reference = "https://github.com/UniXNU/UniXNU-sheng/blob/c8f92b208068eeaa4cd2b0f592671f04ee70076e/board.toml", result = "The macOS 27 override this board's macOS section is derived from, including the ADT identity (chip_id 6050) and the runtime table." },
+  { kind = "source", reference = "scripts/audit-references.py", result = "Resolves all 76 cross-repository references of this board against UniXNU 8542980 and UniXNU-sm8550-common 2dc650c; run by the CI checks job." }
+]
+
+[[area]]
+id = "firmware"
+status = "planned"
+components = ["DarwinBoot"]
+paths = ["board.toml", "proprietary-files.txt", "dts/**"]
+inputs = ["OddlyLabs/uefi-fuxi (branch fuxi): UniXNU/uefi-sheng with the fuxi commits of matejkoo217/uefi-fuxi, deriving from Silicium's SM8550 nuwa platform.", "The fuxi ABL's fastboot constraints, measured on hardware in the fuxi iPadOS 17 port."]
+configuration = ["[firmware] config fuxi, dsc Platforms/Xiaomi/fuxiPkg/fuxi.dsc, fd Build/fuxiPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd.", "[bootimg.image] header_version 0, text_offset 0, kernel_offset 0x8000, tags_offset 0x1e00000, pagesize 4096.", "[payload] volume FUXIESP, loader firmware, payload after the firmware volume (FuxiBootMemoryDxe publishes it)."]
+procedure = ["./unixnu build firmware --uefi ../uefi-fuxi --target DEBUG", "./unixnu bootimg", "fastboot boot boot.img (temporary: nothing is written to the device)"]
+findings = ["The fuxi ABL refuses a header v4 image on fastboot boot (\"Failed to load/authenticate boot image: Invalid Parameter\") and refuses an ARM64 header that asks for the firmware address (\"Load Error\"); the working container is v0 with text offset 0 (fuxi iPadOS 17 record, firmware area).", "Upstream Mu-Silicium has no fuxi platform and upstream UniXNU has none of the fuxi boot-image options, so both forks are required inputs, not conveniences.", "The firmware's FdtBlob (sm8550-xiaomi-fuxi.dtb, model 8550 fuxi, msm-id 0x207, board-id 0x10008) carries the root properties the ABL uses to select an appended DTB; the DTB merged from OS3.0.309 keeps board-id 0 and is not used for the boot image (same record)."]
+completion = ["Firmware image builds, enters UniXNU, publishes the framebuffer and preserves the documented memory reservations."]
+limits = ["No firmware build was attempted from this repository.", "The fuxi firmware checkout is a fork of a fork and is not pinned by this repository yet; board.toml names paths but no revision (G11)."]
+next_action = ["Pin OddlyLabs/uefi-fuxi and OddlyLabs/UniXNU at full revisions in the build workflow, build the DEBUG firmware on a macOS host with LLVM 22, and record the fastboot result."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/uefi-firmware", result = "Required firmware integration: UniXNU, DarwinBoot and payload filesystem support in the DSC and FDF." },
+  { kind = "source", reference = "https://github.com/OddlyLabs/unixnu-fuxi/blob/78f30b651c0ca6ea325682832bb25767523212f5/board.toml", result = "The v0 boot-image geometry and the reason for each value, measured on fuxi hardware." }
+]
+
+[[area]]
+id = "cpu"
+status = "planned"
+components = ["ArmCpu", "ArmDTPlatform"]
+paths = ["dts/**", "patches/xnu-12377/**", "configs/**"]
+inputs = ["SM8550 v2 CPU layout: 3x Cortex-A510 (cluster E), 2x A715 + 2x A710 + 1x X3 (cluster P), MPIDR 0x000-0x700.", "GICv3 ranges and the PSCI conduit from the stock device tree.", "The arm64e patch series of UniXNU-sm8550-common (patches/xnu-12377)."]
+configuration = ["[payload.adt] chip_id 207, owned_memory_size 0x130000000.", "kernel_args include sheng-pmgr=2, sheng-smp=1, armcpu-spi-ipi=1, armcpu-self-ipi=1."]
+procedure = ["Boot to the XNU entry checkpoint, then to the touch report, and read the SMP rows: per-core ArmCpu step, CPU_ON result, processor_avail_count, timer interrupts and IPIs."]
+findings = ["On the iPadOS 17 series the DEVELOPMENT kernel asserted in ml_parse_cpu_topology because BCM2837 keeps MAX_CPU_CLUSTERS 1 while fuxi's DTS reports two clusters; UniXNU-sheng's zzyf-sheng-amp.patch (_ARM_AMP_, MAX_CPU_CLUSTERS 2) fixed it on fuxi (fuxi iPadOS 17 record, cpu area). The patch belongs to the xnu-10063 series and does not apply to xnu-12377: it must be ported (G3).", "With sheng-smp=1 and armcpu-spi-ipi=1 all seven secondary cores start, each enters initCPU and the scheduler counts eight processors; without armcpu-self-ipi=1 no IPI is taken because XNU signals a core only after that core handled one IPI (same record).", "SGIs never arrived on fuxi: eight self-IPIs sent through ICC_SGI1R_EL1 were all lost, so armcpu-spi-ipi=1 is required (same record)."]
+completion = ["Every enabled CPU reaches its entry checkpoint and timer/IPI handling works on each enabled CPU."]
+limits = ["Cores 1 and 2 (cluster E) were never seen taking a timer interrupt on fuxi, and one boot in nine started no secondary core at all (fuxi iPadOS 17 record limits).", "No arm64e SMP run exists on fuxi."]
+next_action = ["Port the AMP/MAX_CPU_CLUSTERS patch to the xnu-12377 series and run the SMP probe on the 27 kernel; record timer and IPI counts per core."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/arm64e", result = "PAC requirements and the note that every driver must work for 17/27 and arm64/arm64e with --os as the only difference." },
+  { kind = "source", reference = "https://github.com/OddlyLabs/unixnu-fuxi/blob/78f30b651c0ca6ea325682832bb25767523212f5/porting.toml", result = "The SMP/IPI and cluster findings summarised here, with their device evidence entries." }
+]
+
+[[area]]
+id = "memory"
+status = "planned"
+components = ["ArmDTPlatform", "ArmSmmu4K"]
+paths = ["dts/**", "board.toml", "package/*Smmu*", "scripts/window-candidates.py"]
+inputs = ["The measured /memory and /reserved-memory of the actual unit (8 GB and 12 GB units have different high rows).", "The firmware memory map from uefi-fuxi's fuxiPkg."]
+configuration = ["[payload.adt] owned_memory_size = 0x130000000 (4.75 GiB window; mouse233's fuxi port value).", "macOS override: owned_memory_excluded_ranges 64, loader_inputs true, owned_memory_outside_ranges 64, owned_memory_outside_reserved [\"0xd0000000:0x10000\"].", "dts/fuxi.dts /memory is a 2 GiB placeholder and must be replaced (G2)."]
+procedure = ["Compare the DTS /memory and /reserved-memory with /proc/iomem of the same unit, then with the firmware's memory map, then with the ADT DarwinBoot hands over."]
+findings = ["fuxi's high DRAM rows measured on an 8 GB and a 12 GB unit are 0x880000000+0x39D00000 and 0x8C0000000+0x140000000. Nothing from 0x8B9D00000 to 0x8C0000000 is listed in the firmware map, not even the 28 MiB that is RAM on both units, because it borders holes that move with the DDR size (fuxi iPadOS 17 record, firmware area).", "DarwinBoot's hand-off page on fuxi reports kernel va 0xFFFFFFF00427C000 at pa 0x8C007C000, a 0x130000000 window, video 0xB8000000 at 1080x2400, EL1, PARange 2 (40-bit) (same record).", "The macOS profile needs a 6 GiB window on sheng (0x180000000); whether fuxi has one contiguous run that large under its reserved regions is unmeasured, which is why the macOS owned_memory_size says REQUIRED (G2)."]
+completion = ["All handoff regions are accounted for and each enabled DMA engine accesses its allocated range with the documented cache policy."]
+limits = ["No fuxi /proc/iomem capture is committed with this repository.", "The macOS window requirement is unresolved."]
+next_action = ["Capture /proc/iomem, the stock DTS /memory and the ADT /chosen/memory-map from the target unit, run scripts/window-candidates.py on the map, fill dts/fuxi.dts and set the macOS window from the result (docs/MEMORY-FUXI.md decision table)."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/platform", result = "Platform and memory adaptation: DMA, SMMU ownership and the handoff regions XNU receives." },
+  { kind = "source", reference = "docs/MEMORY-FUXI.md", result = "The window arithmetic from the measured rows, the tool that repeats it and the capture procedure that replaces the estimate." }
+]
+
+[[area]]
+id = "storage"
+status = "planned"
+components = ["ShengUfs", "RamBlock", "VerifiedRoot", "VirtioMmioBlock"]
+paths = ["configs/**", "scripts/*ufs*", "scripts/*userdata*", "scripts/*root*", "scripts/*storage*", "scripts/import-generic-sources.py", "package/Source*", "package/Boot*", "package/*Firmware*", "package/PROVENANCE.md"]
+inputs = ["UFS host/PHY registers, clocks, resets, regulators and the SMMU stream ID for fuxi's UFS LUN.", "The unit's GPT: partition names, first/last LBA and the userdata range.", "For macOS: the three window images, their <window>.vroot hash tables in userdata, and a decision on the owner anchor (reuse the profile policies or regenerate)."]
+configuration = ["CONFIG_XNU_NATIVE_RAM_BLOCK=y in both defconfigs.", "CONFIG_XNU_SOURCE_STORAGE and CONFIG_XNU_OWNER_* are not set (G6).", "ShengUfs is selected as a component; CONFIG_XNU_NATIVE_UFS is not set."]
+procedure = ["./unixnu build userdata --os macos-27 --dry-run (capacity), then the real build; flash userdata only after the storage path reads correct blocks."]
+findings = ["The signed policies both 27 profiles use are OS-build artifacts, not board artifacts: scripts/policies/<profile>/<window>/ in the sheng repository carries manifest.header.bin (544 B), trusted-key.bin (395 B) and verification.json whose image_sha256 and volume_uuid equal the profile's [root] entries (checked for OS/SystemOS of 24A446 and OS/SystemOS/App of 26C5035r). Any board carrying those window images verifies against those headers; the cost of reuse is that the kernel embeds the same 395-byte owner anchor. Regenerating with a fuxi anchor needs make-root-policies.py, the window images and a macOS host with OpenSSL 3 (docs/STORAGE-FUXI.md).", "The macOS build needs -include macos-target.h with TARGET_OS_OSX 1: the kernel keeps the iOS target triple, and the macOS IOStorageFamily carries three more members, so without it every later IOBlockStorageDevice vtable slot sits 3 slots early and the original IOBlockStorageDriver fails PAC on its calls (scripts/build-sheng-source-storage.py:194-202).", "The fuxi iPadOS 17 port reached the root-device wait and no further: with CONFIG_XNU_SOURCE_STORAGE off, its kernel build script force-loads the RAM block and the owner-Data code of offline-owner-systemos-mount.patch stays out (fuxi iPadOS 17 record, configuration area).", "sheng's macOS boot presents OS, SystemOS and App as three verified windows. The signed headers are per profile and reusable, but the board must still link the runtime archive and place each window's hash table in userdata as <window>.vroot, and the window images must hash to the profile digests (docs/STORAGE-FUXI.md).", "ShengUfs is declared with os_abi ipados-17.7.11-21H461 and macos-27.3-26C5035r in the catalog; the iPadOS 27 pairing is untested.", "The 28 board sources the archive recipe compiles are imported from UniXNU-sheng c8f92b2 with pinned SHA-256 and a closed include set (docs/PACKAGE-SOURCES.md, package/PROVENANCE.md). Portability audit: the four boot/log sources reference board symbols only through __attribute__((weak_import)) plus null tests (BootLog.c 304, BootDiagExport.c 25, BootLatencyTrace.c 5, BootUiTraceProbe.c 1, zero strong), and the strong imports of SourceStorage.cpp/SourceRootPolicies.cpp/SourceRootBinding.cpp are the archive's own API (native_ufs_*, native_source_*, native_verified_block_*), not sheng hardware.", "WifiFirmware.c and BluetoothFirmware.c take a strong dependency on volatile int native_gpu_addon_stage and gate their reads on it. That symbol has no definition in this repository, in UniXNU or in UniXNU-sheng: all seven occurrences are references, so it belongs to the GPU-addon staging path. The first link that includes these two files fails on it.", "Nothing in package/ has been compiled: no Xcode and no kernel tree on this host, so the 27 compile records and headers are untested against these sources."]
+completion = ["Host: register, clock, link and SMMU facts match the board inventory.", "Reads: SCSI capacity, GPT and known blocks are correct; OS/SystemOS windows stay within userdata.", "Root: the configured volume mounts and launchd starts. Persistence: writes survive reboot within the allocated Data region."]
+limits = ["No storage read has been attempted on fuxi with any profile.", "No fuxi build has run, so the policy reuse or regeneration decision is unmade (docs/STORAGE-FUXI.md S3).", "The board package sources the source-storage archive links (SourceStorage.cpp, SourceRootPolicies.cpp, SourceRootBinding.cpp and the 27-only Boot*/firmware sources) are not in this repository yet."]
+next_action = ["Compile the imported archive against the 27 compile records and resolve native_gpu_addon_stage (S1), then record the unit's GPT and userdata LBA range (S2) and decide the owner anchor (S3)."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/ufs", result = "UFS host, PHY, clocks, resets, power, SMMU stream, DMA, LUN and root requirements." },
+  { kind = "source", reference = "https://unixnu.com/porting/macos", result = "The three-window macOS userdata layout, the Data seed and the signed root policy requirement." },
+  { kind = "source", reference = "https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-sheng-source-storage.py", result = "The archive recipe: policy verification fields, the VROOTB01 bundle, the board source list and the macOS TARGET_OS_OSX include." },
+  { kind = "source", reference = "https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/make-root-policies.py", result = "How a window is signed and verified, and which files a policy directory holds." },
+  { kind = "source", reference = "docs/PACKAGE-SOURCES.md", result = "The imported source set, the SHA-256 pin, the include-closure check and the weak/strong portability audit of these 28 files." }
+]
+
+[[area]]
+id = "display"
+status = "planned"
+components = ["GopFramebuffer"]
+paths = ["package/*Display*", "package/*Framebuffer*", "package/*Backlight*", "scripts/*display*", "scripts/*gop*"]
+inputs = ["Panel timing and command tables (fuxi panel: 1080x2400, 32 bpp, 4320-byte rows) from the stock DTS and the fuxi facts directory.", "The firmware framebuffer address 0xB8000000 and the splash_region reservation."]
+configuration = ["CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y.", "kernel_args carry no display argument yet; the first bring-up uses the firmware framebuffer only."]
+procedure = ["Build with GopFramebuffer, boot, and confirm the firmware's framebuffer is repainted by the kernel console (vc-text=1 on macOS)."]
+findings = ["On fuxi the firmware already publishes a working framebuffer: the DEBUG firmware log and DarwinBoot's bands appear on the panel, and the kernel's panic screen drew on the framebuffer DarwinBoot passed (fuxi iPadOS 17 record, firmware area).", "The fuxi iPadOS 17 port marked display planned: it had no panel driver, only the firmware framebuffer. The 27 display step is not a display-only script: build-gop-legacy-display-27.py is a 61 KB board build driver compiling 16 board sources (display, USB, Ethernet, sleep, HID, keyboard cover, video, ADSP firmware, Bluetooth probe, Wn8030.c), so fuxi needs its own driver with a per-subsystem source list rather than a copy.", "macOS additionally needs WindowServer to present 8-bit BGRA through direct scanout; sheng does that with a signed-text fixup in the dyld shared cache, carried here unchanged (G9)."]
+completion = ["A known frame appears with correct geometry and colors, then userland presentation and backlight controls work."]
+limits = ["No panel driver, no brightness control and no userland presentation on fuxi.", "The 27 display wrapper script is missing."]
+next_action = ["Port the 27 display wrapper and the panel command tables from the fuxi facts directory, then verify a full-screen red frame from userland."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/display", result = "Display adaptation: GOP framebuffer, timing probe, backlight and presentation." }
+]
+
+[[area]]
+id = "input"
+status = "planned"
+components = ["ShengHidInput", "ShengNovatekTouch", "QcomGeniSpi"]
+paths = ["package/*Touch*", "package/*Hid*", "scripts/*touch*", "scripts/*hid*"]
+inputs = ["ST FTS (FTM5) controller over GENI SPI4 at 0xa90000, SPI 12 MHz, GPIO44-47, interrupt GPIO25, reset GPIO24, avdd PM8010 LDO6.", "The controller's report format and the touch facts captured by the 17 port."]
+configuration = ["CONFIG_XNU_EXTRA_LD_ARCHIVES force-loads libFuxiTouch.a and libShengHidInput.a.", "kernel_args: fuxi-touch=4, fuxi-touch-hid=1, sheng-touch-hid=1, fuxi-touch-panic=2 (17 bring-up values; not yet carried into the 27 argument list)."]
+procedure = ["Boot the probe, read the chip id row, tap the panel and read the contact rows; then repeat with the HID device enabled."]
+findings = ["On fuxi the probe's stage 3 read the controller chip id 36 40 on hardware, and stage 4 reported real touches both by polling and by interrupt (fuxi iPadOS 17 record, input area).", "FuxiFtsTouch exists only in the fuxi fork's catalog; upstream UniXNU has neither the component nor its archive recipe (G5).", "The 17 touch probe is entered from bsd_init through fuxi-touch-probe.patch, which is written against the xnu-10063 series."]
+completion = ["Touches map to the display, simultaneous contacts keep stable IDs, release events arrive, and buttons produce expected HID reports."]
+limits = ["No 27 build of either archive.", "The probe patch is not ported to xnu-12377."]
+next_action = ["Port FuxiFtsTouch and the probe patch to the 27 series, then re-run stage 3 and 4."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/input", result = "Input adaptation: bus, sensor protocol, pins, interrupts, firmware and contact mapping." }
+]
+
+[[area]]
+id = "gpu"
+status = "planned"
+components = ["Adreno740", "AdrenoMetal", "AdrenoPM4", "AdrenoFirmware", "Sm8550Platform"]
+paths = ["package/*Adreno*", "package/*Gpu*", "package/*Gmu*", "scripts/*adreno*", "scripts/*gpu*", "scripts/*metal*"]
+inputs = ["Adreno 740 (A740) GPU and GMU registers, GPU SMMU stream IDs, GMU votes and the signed ZAP/SQE firmware for this chip.", "Metal plugin build for the macOS profile (bundle with its executable in Contents/MacOS)."]
+configuration = ["CONFIG_XNU_NATIVE_ADRENO=y.", "components include Adreno740 and AdrenoMetal; the macOS override adds gpu-addon=1 and gpu_addon = true so the kernel writes the plugin to /Library/GPUBundles."]
+procedure = ["Build the GPU kits, boot with gpu-metal=1, render a known frame and read the fence/PM4 completion rows."]
+findings = ["The fuxi iPadOS 17 port marked GPU planned: the SoC fragment enables the Adreno driver but fuxi_defconfig leaves CONFIG_XNU_NATIVE_ADRENO off (fuxi iPadOS 17 record, configuration area).", "The three prepare-* generators derive their register, vote and SMMU tables from SHA-pinned a6xx_gmu.c/a6xx_gpu.c/a6xx_catalog.c plus one board JSON (sheng-platform.json). The generator logic is board-independent; the OPP table, GMU votes and SMMU stream IDs in that JSON are board input, and none of fuxi's are recorded here.", "The 27 recipe's twelve script commands split six shared and six board (scripts/audit-board-scripts.py). The shared ones need no fork: fetch-adreno-inputs.py (SHA-pinned Qualcomm Adreno source and firmware, GH_TOKEN) and build-adreno740-accelerator.py. The board ones are fetch-sheng-dts.py, prepare-sheng-gmu.py, prepare-sheng-gmu-votes.py, prepare-sheng-gpu-smmu.py, build-adreno740-kits.py and the 61 KB build-gop-legacy-display-27.py; fuxi has none of them (G4, docs/GPU-DISPLAY-FUXI.md).", "The signed ZAP firmware is board input; proprietary-files.txt lists it as still missing."]
+completion = ["GPU submissions complete, mapping/fence handling is correct, a known image renders, and the selected Metal client presents it."]
+limits = ["No GPU driver, firmware or Metal plugin on fuxi.", "Five board scripts are missing."]
+next_action = ["Take the A740 firmware from the unit, port the five GPU recipes, and record one completed submission before attempting Metal."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/gpu", result = "GPU adaptation: generation, firmware, votes, SMMU, submission, fences and the Metal frontend ABI." },
+  { kind = "source", reference = "docs/GPU-DISPLAY-FUXI.md", result = "The measured shared/board split of the 27 script commands, each board script's input contract and the D1-D6 task list." }
+]
+
+[[area]]
+id = "network"
+status = "planned"
+components = ["Ath12kWifi"]
+paths = ["package/*Wifi*", "package/MhiBoot*", "scripts/*wifi*", "scripts/*mhi*"]
+inputs = ["WCN7850 (ath12k) over PCIe/MHI: PCIe window, MHI channels, firmware board-2.bin and firmware-2.bin, regulatory board data.", "The macOS supplicant build (target macos27)."]
+configuration = ["Ath12kWifi is not in the base component list; the macOS override lists it only through the runtime wifi_target. Adding it needs its firmware staged (proprietary-files.txt)."]
+procedure = ["Enumerate the PCIe device, boot MHI firmware, scan, associate, then run sustained traffic."]
+findings = ["The fuxi iPadOS 17 port marked network planned and had no Wi-Fi component at all (fuxi iPadOS 17 record).", "macOS needs en0 as an IOEthernetController and WindowServer waits on the TimeSync clock that takes its identifier from en0's address (docs/porting/macos), so Wi-Fi is not optional for a macOS desktop."]
+completion = ["Scanning, association, address configuration and sustained receive/transmit traffic pass with the selected firmware."]
+limits = ["Nothing implemented; the firmware inputs are not extracted."]
+next_action = ["Extract the WCN7850 firmware from the unit, add Ath12kWifi to both profiles, and verify scan results before association."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/network", result = "Wi-Fi adaptation: bus, firmware, interrupts, DMA, OS interface and association." }
+]
+
+[[area]]
+id = "bluetooth"
+status = "planned"
+components = ["QcaBluetooth"]
+paths = ["package/*Bluetooth*", "package/*BlueTool*", "scripts/*bluetooth*"]
+inputs = ["WCN7850 Bluetooth over UART with GENI DMA and UART.SK; the patched daemon, BlueTool and the capability library for the macOS profile."]
+configuration = ["QcaBluetooth is listed in the macOS override components; the runtime bluetooth_target is macos27."]
+procedure = ["Open /dev/cu.BLTH, start the daemon, pair a device and transfer a file."]
+findings = ["The catalog declares QcaBluetooth for ipados-27.0.1-24A446 and macos-27.3-26C5035r, i.e. the 27-era ABI already exists.", "sheng's macOS Bluetooth runs the daemon from the addon's sbin (shown over /usr/sbin) with the capability library in its lib (docs/porting/macos)."]
+completion = ["The daemon opens the serial device, the controller is initialized, and a pairing completes."]
+limits = ["No fuxi UART/GENI wiring recorded yet.", "No userspace build."]
+next_action = ["Record the Bluetooth UART, its GENI instance and the GPIOs from the stock DTS, then build the userspace for macos27."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/bluetooth", result = "Bluetooth adaptation: Linux initialization, GENI DMA, UART.SK and BlueTool." }
+]
+
+[[area]]
+id = "usb"
+status = "planned"
+components = ["QcomDwc3"]
+paths = ["package/*Usb*", "scripts/*usb*"]
+inputs = ["DWC3 controller instance, QMP/eUSB2 PHY, UCSI and the SMMU stream for the USB controller.", "A USB role switch that survives the handoff (device mode is what the bring-up log needs)."]
+configuration = ["The macOS override kernel_args carry usb=1; QcomDwc3 declares ipados-27.0.1-24A446."]
+procedure = ["Boot in device mode, confirm enumeration on the host, then read the kernel log over the USB console."]
+findings = ["sheng declares usb device-verified on the 27 generation, so the 27-era USB class bindings exist; fuxi's DWC3 instance and PHY are unrecorded.", "A USB console is the cheapest log transport for the first 27 boots, where the panel may still show only the firmware."]
+completion = ["The device enumerates, the console works, and host-mode storage/HID enumeration works afterwards."]
+limits = ["No fuxi USB input recorded.", "Not selected in the base component list."]
+next_action = ["Add QcomDwc3 with the fuxi DWC3/PHY values and verify enumeration before the first userland attempt."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/usb", result = "USB adaptation: XDCI/XHCI, UCSI, eUSB2 and QMP PHY." }
+]
+
+[[area]]
+id = "cellular"
+status = "planned"
+components = ["QcomBaseband"]
+paths = ["package/*Baseband*", "package/*Modem*", "package/*Ipa*", "package/*Qrtr*", "scripts/*baseband*", "scripts/*modem*", "scripts/*ipa*"]
+inputs = ["SM8550 modem: MBA/MPSS images, modem partition layout, FSG/EFS/NV storage, SMP2P/GLINK/QRTR transport, IPA v5.x/GSI configuration, SMMU streams and modem rails/clocks.", "The Apple side: ABM/BBUpdater firmware (.bbfw) and the baseband ADT nodes the selected IPSW expects.", "A SIM with an active data plan for the data checks."]
+configuration = ["QcomBaseband is NOT in either component list yet: its catalog entry declares os_abi \"ipados-17.7.11-21H461 AppleBaseband IOUserClient\", and its only worked example is Qualcomm SC7180 with IPA v4.2 (docs/porting/baseband).", "When the SM8550 adapter exists, the normal archive command is component:QcomBaseband with a board IPA adapter, plus a cellular area in the ADT (/chosen/<board>-baseband, /baseband, baseband-chipset)."]
+procedure = ["1. Boot the modem and establish QMI over GLINK/QRTR.", "2. Publish AppleBaseband, AppleBasebandPCIControl and one AppleBasebandPCIInterface per channel (pbl, sahara, qmux1, qmux2).", "3. Read EF_ICCID and EF_IMSI and publish activation TLVs 0x42/0x43.", "4. Start the data path: IPA/GSI, WDS/QMAP mux, pdp_ip0..3."]
+findings = ["The reference implementation connects iOS's ABM, BBUpdater and CommCenter to a Qualcomm modem through a QMUX/QRTR bridge, and replaces the Apple PCIe baseband class names over that transport (docs/porting/baseband). Its example targets SC7180, IPA v4.2 and iOS 17 (21H461), not SM8550 and not 27.", "SM8550's modem path is a different data engine (IPA v5.x) than the v4.2 example, so coachz_ipa_config.c, coachz_gsi.c and coachz_modem.c cannot be reused as-is; the bridge and the Apple ABI layers can.", "The 27 ABI is unverified for the baseband classes: the catalog records the AppleBaseband IOUserClient only for ipados-17.7.11, and UserClient selectors, argument sizes and asynchronous completion shapes are exactly what changed between generations.", "Qualcomm modem images, EFS/NV contents and the Apple .bbfw are three separate inputs; none is extracted for this unit.", "A modem that is only half-bridged is worse than none: CommCenter resets the baseband when PRI/GRI segments are not acknowledged, which is why the reference acknowledges BSP 0xa000/SetConfig 0xe00d and answers 0xa001 with the next segment number."]
+completion = ["Modem boot and QMI service discovery; SIM identity (ICCID/IMSI) over QMI; CommCenter talks to the modem and reads the SIM; network registration (NAS) and PDP attachment; IPv4 data through pdp_ip0; then reset, flight mode and eSIM as separate checkpoints."]
+limits = ["No SM8550 IPA adapter, no QMUX/QRTR transport for fuxi, no 27 ABI bindings, no firmware extracted.", "This is the largest single block of work in the port and it is blocked behind storage, USB and the 27 userland: none of the baseband checkpoints can be observed before launchd runs."]
+next_action = ["First measure the modem's transport on fuxi: read the stock DTS for the MPSS/MBA reserved regions, SMEM/SMP2P, GLINK/QRTR and the IPA instance, and capture the modem boot log from Android. Then write the SM8550 IPA/GSI adapter against IPA v5.x and keep the QcomBaseband bridge layers unchanged."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/baseband", result = "The full baseband adaptation guide: layers, modem startup, the iOS bridge, the data path and the Coachz reference's verified scope." },
+  { kind = "source", reference = "https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/components.toml", result = "QcomBaseband's catalog entry: os_abi \"ipados-17.7.11-21H461 AppleBaseband IOUserClient\"." },
+  { kind = "source", reference = "https://github.com/UniXNU/QcomBaseband/blob/dd0199cf3300764ed52b23f4a47761f91fab21a2/baseband/QcomBaseband.h", result = "The bridge entry points and the two board data hooks whose signatures docs/BASEBAND-FUXI.md fixes for the fuxi adapter." }
+]
+
+[[area]]
+id = "audio"
+status = "planned"
+components = []
+paths = ["package/*Adsp*", "package/*Audio*", "package/*Gpr*", "package/QcomGlink*", "package/QcomMdt*", "package/QcomSmem*", "package/QcomSmp2p*", "scripts/*adsp*", "scripts/*audio*"]
+inputs = ["ADSP firmware (adsp.mbn, adspsqnsys.img), GPR/GLINK transport, codec (WCD939x class) registers, clock and macro configuration, soundwire or I2S wiring from the stock DTS.", "macOS: an audio server plug-in built as a driver bundle in /Library/Audio/Plug-Ins/HAL."]
+configuration = ["Not in either component list. The macOS override sets audio_target arm64e-apple-macos27.0, which only matters once a plug-in exists."]
+procedure = ["Boot the ADSP, enumerate the codec, then play and capture a known tone with the route declared in the DTS."]
+findings = ["sheng runs adsp=2 and audio=12 on the 27 generation with the same SoC class; fuxi's codec and speaker amplifier wiring differ from sheng's tablet.", "Audio is deliberately late in the sequence: it needs storage, interrupts and the platform power path already working."]
+completion = ["Each declared route carries the selected audio format through playback or capture and handles start/stop correctly."]
+limits = ["Nothing implemented; ADSP firmware not extracted."]
+next_action = ["Record the codec, amplifiers, clock sources and ADSP reserved memory from the stock DTS before writing any driver."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/power", result = "DSP, audio and power adaptation: ADSP, codec routes, clocks and firmware services." }
+]
+
+[[area]]
+id = "power"
+status = "planned"
+components = ["Sm8550Platform"]
+paths = ["package/*Power*", "package/*Battery*", "package/*PlatformPower*", "package/QcomRpmh*", "package/QcomQmp*", "scripts/*power*", "scripts/*battery*"]
+inputs = ["PM8550/PM8010/PMK8550 regulator, clock and RPMh resources; battery fuel gauge and charger; the QMP handshake for the ADSP/CDSP/MPSS subsystems."]
+configuration = ["CONFIG_XNU_SHENG_PMGR=y publishes the PMGR bridge AMFI waits for; kernel_args carry sheng-pmgr=2."]
+procedure = ["Read the fuel gauge and charger state, run one CPU frequency transition, then attempt a sleep/resume cycle."]
+findings = ["On fuxi the PMGR bridge is what let the kernel run past bsd_init: without it AMFI panics with \"AMFI: No PMGR?\" a few seconds in, and with it the boot ends in the root device wait (fuxi iPadOS 17 record, power area).", "That bridge is not power management: its power operations stop with a panic (same record).", "sheng's 27 recipe avoids the AMFI wait differently, by reporting a virtual platform in the ADT (vmm-present = 1). Both routes exist; this draft keeps the bridge (G3)."]
+completion = ["Declared power controls and battery readings match observations; each claimed sleep/resume transition restores its dependent peripherals."]
+limits = ["No battery, charger, CPU-frequency or thermal path on fuxi.", "The secondaries' cluster-E timer interrupt gap may be a power/clock issue and is unresolved."]
+next_action = ["Decide the AMFI route (bridge vs vmm-present) at the first 27 boot, then add the fuel gauge and one CPU frequency step."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/power", result = "DSP and power adaptation: regulators, battery units, firmware ownership and transitions." }
+]
+
+[[area]]
+id = "packaging"
+status = "planned"
+components = ["DarwinBoot"]
+paths = ["scripts/package.sh", "scripts/*payload*", "scripts/*image*", "board.toml", "patches/**"]
+inputs = ["A macOS host with Xcode 26.6, LLVM/LLD 22, Python 3.14, and the IPSWs the two profiles pin.", "The board's platform seed (UNIXNU_UNIQUE_CHIP_ID), which is not in any repository.", "For macOS: the Data seed, made once as root from the system volume."]
+configuration = ["[payload] size_mib 256; [bootimg.image] v0 geometry; [os_overrides.\"macos-27.3-26C5035r\".bootimg] max_image_bytes 202375168.", "scripts/package.sh is the unmodified template script; it reads [package] and runs unixnu release."]
+procedure = ["scripts/package.sh --check --os 27", "scripts/package.sh --os macos-27 --uefi ../uefi-fuxi", "fastboot boot out/<device>/<profile>/<config>/boot.img"]
+findings = ["sheng's macOS image is 256 MiB of logical payload with chunk compression and fits the 193 MiB boot-image limit it has to respect; fuxi's v0 container has a different limit and none of this has been measured here.", "The macOS seed must be new and its volume UUID is bound into the kernel build; a payload built with a seed whose UUID differs stops and asks for a kernel build (docs/porting/macos)."]
+completion = ["Kernel and prelink succeed, payload contains all declared inputs, and the boot image matches the bootloader format and size limit."]
+limits = ["No build ran anywhere. This host is Windows: no Xcode, no ld64, no macOS SDK, ~4 GB free disk.", "The build path now exists as a GitHub Actions workflow (.github/workflows/build.yml, docs/CI.md): it supplies the macOS runner this workspace lacks, applies the two upstream patches, and reproduces the host checks in its checks job. It has not been run, its lint is not a YAML parse, and its 27 job is expected to fail until G4/G5/G7 close.", "The archive lists are incomplete by design, so the first build will stop at a missing archive."]
+next_action = ["Run the check stage on a macOS host and treat its first error as the start of the real work list."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/packaging", result = "The packaging script contract: every input comes from board.toml, the script itself is shared." }
+]
+
+[[area]]
+id = "diagnostics"
+status = "planned"
+components = []
+paths = ["scripts/check-*", "scripts/probe-*", "package/*Probe*", "evidence/**", "unixnu.lock"]
+inputs = ["A log transport that survives the kernel handoff: the firmware log exporter, the panel, or USB."]
+configuration = ["[payload] panic_screen = true; kernel_args keep -v, serial=3, debug=0x14e and kt_fixed_zones=120 (the 17 bring-up set, verified to produce a readable panic screen on fuxi)."]
+procedure = ["Record the last completed checkpoint after every boot: firmware menu, DarwinBoot hand-off, XNU entry, bsd_init, launchd."]
+findings = ["The fuxi iPadOS 17 port located two separate early stalls with entry-probe reset images that rebooted at chosen points in arm_init; that technique needs no console and is the reason the record can name the failing call (fuxi iPadOS 17 record, cpu area).", "Its panic screen draws on the framebuffer DarwinBoot passes, which makes panic_screen = true the cheapest readout on this board."]
+completion = ["Each claimed milestone has a reproducible command, a matching source/image revision and an accessible result."]
+limits = ["No device is attached to this host; no log exists for any 27 image.", "unixnu.lock cannot be generated without resolving sources."]
+next_action = ["Run the eight checkpoints of docs/BRINGUP-CHECKLIST.md in order, stop at the first one that fails, and commit that stage's evidence file (scripts/check-evidence.py validates the entry before it goes into this record)."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/log-capture", result = "Log transport, persistent capture and the firmware log exporter." },
+  { kind = "source", reference = "docs/BRINGUP-CHECKLIST.md", result = "The eight checkpoints with their pass conditions, capture steps, failure actions and the record entry each one produces." }
+]
+
+[[area]]
+id = "arm64e-os"
+status = "planned"
+components = ["XnuPrelink", "DarwinBoot", "SoftwareAES", "AppleKeyStoreState"]
+paths = ["configs/**", "patches/xnu-12377/**", "board.toml"]
+inputs = ["PAC capability of every enabled fuxi CPU, and a hypervisor that does not trap the key registers (HCR_EL2.APK/API clear).", "The ipados-27.0.1-24A446 profile: XNU 12377.121.6, prelink slide -0x1000000, the fileset reference build.", "For macOS, the same XNU built with XNU_TARGET_OS_OSX and the macOS patch series."]
+configuration = ["os_profile = ipados-27.0.1-24A446 (arm64e); the macOS override selects macos-27.3-26C5035r and os:configs/macos.config.", "CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y in both defconfigs."]
+procedure = ["Check ID_AA64ISAR1_EL1 (APA/API, GPA/GPI) or ID_AA64ISAR2_EL1 (APA3/GPA3), write the five key registers at EL1, and run PACIA/AUTIA on every core. Record the values in this area."]
+findings = ["An arm64e image needs FEAT_PAuth with address and generic keys, EL1 key-register writes that do not trap, PAC instructions that do not trap at EL1 or EL0, a listed SoC support and 4 KiB stage 1 translation (docs/porting/arm64e). fuxi is not on the supported-device list; sheng is, on the same SoC, which is evidence about the SoC and not about this board.", "The arm64e prelink links the original arm64e kexts of the target kernelcache: the iPadOS 27 kernelcache is an MH_FILESET with stripped symbols whose kext code branches directly into the kernel, while the macOS 27.3 kernelcache keeps its symbols and stays at its linked addresses (same page).", "sheng's arm64e area is itself only planned in its published record: even the reference board has not closed this area."]
+completion = ["Every requirement check passes on every enabled CPU, both profiles build, and an arm64e userland reaches launchd."]
+limits = ["No check has been run on fuxi.", "No ios-27 profile exists (G1).", "The PAC key handling is shared by all processes on this generation, so it does not isolate them; that is a known property of the method, not a fuxi bug."]
+next_action = ["Run the four requirement checks on the device and paste the register values here; they decide whether the rest of this port is possible at all. The probe that collects them (package/El1Probe.c) now cross-compiles clean for aarch64-none-elf with clang 19.1.5 and -Werror, and its disassembly writes all ten PAC key halves plus paciza/autiza; compiling it caught that S3_0_C2_C1_0/1 are the two halves of APIAKey rather than two keys. What remains is the device run and the wiring into the board package (docs/P1-ARM64E-PROBE.md)."]
+evidence = [
+  { kind = "source", reference = "https://unixnu.com/porting/arm64e", result = "Requirements, supported devices, profile layout, PAC programming and the per-OS facts for the 27 profiles." }
+]

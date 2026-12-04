@@ -1,0 +1,10 @@
+# Shared SM8550 resources for this board.
+#
+# Pinned to the commit UniXNU-sheng uses for the arm64e (iPadOS 27 / macOS 27) profiles. The fuxi
+# iPadOS 17 port pinned 23b2049 (the xnu-10063 era); the 26/27 work lives in the hostess series under
+# patches/xnu-12377 of that repository, which is why this board starts from 2dc650c.
+[[source]]
+kind = "soc"
+name = "sm8550"
+git = "https://github.com/UniXNU/UniXNU-sm8550-common.git"
+commit = "2dc650ca76ae38715cd0712e60a44b14fe251745"

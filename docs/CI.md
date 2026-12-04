@@ -1,0 +1,69 @@
+# CI: building on GitHub Actions
+
+This is the answer to "no macOS host here": the build runs on GitHub's macOS runners, which have the
+Xcode, the LLVM and the disk this workspace does not.
+
+The workflow is [`.github/workflows/build.yml`](../.github/workflows/build.yml). It has three jobs and
+they are not equally ready — read the table before pressing Run.
+
+| Job | Runs on | When | Expected result today |
+| --- | --- | --- | --- |
+| `checks` | ubuntu-24.04 | every push, PR and dispatch | **green**: TOML parse, the project's porting-record checker, evidence validation with self-test, the 28 package sources against their pin, the two upstream patches, the workflow lint, and the 76-reference audit of `board.toml` against the pinned trees |
+| `build` | macos-26 | dispatch only | **red**, on purpose: this board's 27 profile needs `FuxiFtsTouch` in the catalog, the 27 GPU/display board scripts and a fuxi DTS fetcher (GAPS G4/G5/G7). The job still uploads `status.json` and the build logs |
+| `baseline` | macos-26 | dispatch, `build_baseline: true` | **green, expected**: builds the published iPadOS 17 fuxi image (`OddlyLabs/unixnu-fuxi` + `OddlyLabs/UniXNU` + `uefi-fuxi`), which is the only combination this phone is known to boot. It always uploads `boot.json`; the image itself only when `upload_image` is on |
+
+## What you need before the first run
+
+1. Push this directory to a GitHub repository (it must be the repository root — `board.toml` at the top).
+2. Actions enabled on the repository.
+3. Optional but recommended: repository secret `UNIXNU_UNIQUE_CHIP_ID` with this phone's platform seed.
+   Without it the baseline job uses the bring-up seed `0x0123456789abcdef`, which is what the published
+   fork's CI uses; it only reaches the touch probe's panic report, not userland.
+4. Nothing else. Both external repositories are public, so the default `GITHUB_TOKEN` is enough.
+
+## Running it
+
+GitHub → Actions → **Build** → *Run workflow*, then:
+
+- `profile`: `ipados27` (default) or `macos27`;
+- `unixnu_ref` / `uefi_ref`: leave the defaults unless you are testing a pin;
+- `build_baseline`: keep `true` for the first run — it produces a bootable image even while the 27 job
+  fails;
+- `upload_image`: `false` by default. The boot image embeds the prelinked Apple kernel and the IPSW
+  members, so it carries Apple-derived material. The published fork encrypts its artifact to an owner
+  key for exactly this reason (`ci/boot-image-recipient.pem`, AES-256-CBC + RSA-OAEP). Turn the input on
+  for a private repository; for a public one, prefer encrypting it the same way.
+
+## How the job handles the incomplete board
+
+The committed `board.toml` keeps `example = true`, so nothing can build it by accident. The `build` job
+copies the board to `$RUNNER_TEMP/device` and flips the flag **in the copy only**:
+
+```sh
+cp -R device "$RUNNER_TEMP/device"
+sed -i '' 's/^example = true$/example = false/' "$RUNNER_TEMP/device/board.toml"
+```
+
+That way a run always reflects the committed files and never loosens the repository's own guard.
+
+The resolve step is written to survive failure (`set +e`), so the run always produces `status.json`
+before the kernel step fails. That file is the list of what does not pin, and it is the first thing to
+read in the artifact.
+
+## Reading a red run
+
+1. Download `fuxi-27-build-logs-<n>`.
+2. Open `status.json`: unresolved component or source pins are the work list.
+3. In the job log, the kernel step stops at the first missing archive. Today that is
+   `component:FuxiFtsTouch` (not in the upstream catalog) or a `build-*-27.py` script the board does not
+   have.
+4. Tick the matching item in [`GAPS.md`](GAPS.md), implement it, re-run.
+
+## What this CI does not do
+
+- It does not flash anything, and it cannot: a runner has no phone. Every image it produces is for
+  `fastboot boot`, which is RAM-only.
+- It does not prove the 27 image boots. A green `build` would only prove that the build completes; the
+  device steps in [`BRINGUP-CHECKLIST.md`](BRINGUP-CHECKLIST.md) are the ones that produce evidence.
+- Its YAML was linted by [`scripts/check-workflows.py`](../scripts/check-workflows.py), not parsed by
+  GitHub. The first push is the real test of the syntax, and the `checks` job will run there.

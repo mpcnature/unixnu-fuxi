@@ -1,0 +1,11 @@
+# Board patch paths, one per line in application order.
+#
+# Empty on purpose. The fuxi iPadOS 17 port carried two board patches against the xnu-10063 series:
+#   zzyf-sheng-amp.patch   - __ARM_AMP__, MAX_CPU_CLUSTERS 2, edge-scheduler defaults without a
+#                            performance controller. Needed because BCM2837 keeps MAX_CPU_CLUSTERS 1
+#                            while fuxi's DTS reports an E and a P cluster; without it the DEVELOPMENT
+#                            kernel asserts during ml_parse_cpu_topology, before any console exists.
+#   fuxi-touch-probe.patch - bsd_init calls native_touch_probe().
+# Neither applies to the xnu-12377 series the 27 profiles use. Porting them is part of the arm64e
+# bring-up (docs/GAPS.md G3 and G5); when that happens, add the files here and list them below in
+# application order.

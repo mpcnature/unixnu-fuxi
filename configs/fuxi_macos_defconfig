@@ -1,0 +1,50 @@
+# Kernel configuration for the macOS 27.3 (26C5035r, arm64e) profile, fuxi.
+#
+# The starting point is sheng's configs/sheng_macos_defconfig, which differs from its iPadOS 27
+# defconfig only in the Data volume UUID. What is kept here is the part that describes the SoC class
+# (SM8550: no SPTM, no CTRR, no SEP) and the part the macOS kernel needs regardless of board; what is
+# dropped is the verified-root/source-storage block, because fuxi has no per-window signed policies yet
+# (docs/GAPS.md G6). Nothing here has been built or booted on fuxi.
+
+CONFIG_XNU_BUILD_ARCHIVES=y
+CONFIG_XNU_SOURCE_CORECRYPTO14=y
+CONFIG_XNU_SOURCE_PTHREAD=y
+CONFIG_XNU_ARM_DT_PLATFORM=y
+CONFIG_XNU_ARMCPU=y
+# 26C5035r builds the macOS target on the iOS-platform kernel; the ARMVIRT platform is not used.
+CONFIG_XNU_ARMVIRT_PLATFORM=n
+# 27: the kernel collection keeps its symbol tables and the prelink map is built from names.
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
+
+# 17/27: PE_create_console must take the panic region from the device tree on SM8550 (0x3c0fc000 is
+# RAM only on a Raspberry Pi 3).
+CONFIG_XNU_DT_PANIC_REGION=y
+
+# The loaders hand over the macOS Data seed as a RAM disk; the kernel writes the persistent store from
+# it. Both sheng 27 configurations set this.
+CONFIG_XNU_NATIVE_RAM_BLOCK=y
+
+# Display and GPU: the 27 "native legacy" display path and the Adreno driver. On macOS the Metal side is
+# a bundle written to /Library/GPUBundles by the GPU addon (payload.runtime.gpu_addon), not a kernel
+# service alone.
+CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
+CONFIG_XNU_NATIVE_ADRENO=y
+# AMFI path. As in the iPadOS 27 defconfig, the bridge is kept for the first bring-up; sheng's macOS
+# recipe relies on the ADT's virtual-platform property instead (docs/GAPS.md G3).
+CONFIG_XNU_SHENG_PMGR=y
+
+# NOT SET, with the reason:
+# CONFIG_XNU_SOURCE_STORAGE, CONFIG_XNU_SOURCE_STORAGE_TABLES, CONFIG_XNU_OWNER_ROOT_AUDIT,
+# CONFIG_XNU_OWNER_ROOT_TRUST, CONFIG_XNU_OWNER_CACHE_MOUNT, CONFIG_XNU_OWNER_CACHE_STARTUP,
+# CONFIG_XNU_OWNER_BOOT_MANIFEST, CONFIG_XNU_OWNER_DATA_MOUNT, CONFIG_XNU_OWNER_UNION_SYSTEMOS:
+#   sheng's macOS boot authorizes the three root windows with owner-signed policies carried in the boot
+#   image. The headers themselves are per OS profile, not per board, so they are not what fuxi lacks:
+#   what is missing is the runtime archive, because scripts/build-sheng-source-storage.py resolves its
+#   board sources (SourceStorage.cpp, SourceRootPolicies.cpp, SourceRootBinding.cpp and the 27-only
+#   Boot*/firmware sources) from the device package. See docs/STORAGE-FUXI.md (S1-S6) and G6.
+#   One detail that only matters once this block is enabled: the macOS build must include
+#   macos-target.h with TARGET_OS_OSX 1, or the IOBlockStorageDevice vtable sits 3 slots early and the
+#   original IOBlockStorageDriver fails PAC.
+# CONFIG_XNU_OWNER_DATA_VOLUME_UUID: written by the Data seed build once data_gib exists (G8), never a
+#   constant copied from another board.

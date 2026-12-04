@@ -1,0 +1,393 @@
+name: Build
+
+# Two kinds of job:
+#   checks    - always runs on push and dispatch; parses the repository's own records and pins.
+#   build     - dispatch only. It attempts this board's 27 profile against upstream UniXNU plus the
+#               patches in patches/upstream, and is EXPECTED TO FAIL until GAPS G4/G5/G7 are closed:
+#               the board has no FuxiFtsTouch in the upstream catalog, no 27 GPU/display board scripts
+#               and no fuxi DTS fetcher. The job uploads status.json and the logs, which is what the
+#               first real build needs to have recorded.
+#   baseline  - dispatch only, optional. It builds the known-good iPadOS 17 fuxi image from the
+#               published forks, which is the only combination this phone is known to boot
+#               (fastboot boot, RAM only). Useful to prove the runner and to have an image at hand.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: OS profile to attempt
+        type: choice
+        options: [ipados27, macos27]
+        default: ipados27
+      unixnu_ref:
+        description: UniXNU ref (upstream; the fuxi patches are applied on top)
+        default: 8542980d02b4d2cc5c32ee3542de1760b2562aac
+      uefi_ref:
+        description: OddlyLabs/uefi-fuxi ref (the only checkout with the fuxi platform)
+        default: c5793bc2c60a2e2f5d9fbaad8717ed3f2736bfd2
+      xcode:
+        description: Xcode version of the macos-26 image
+        default: "26.6"
+      build_baseline:
+        description: Also build the known-good iPadOS 17 image from the published forks
+        type: boolean
+        default: true
+      upload_image:
+        description: Upload the raw boot image (it carries Apple-derived kernel data)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ inputs.profile }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  XCODE: ${{ inputs.xcode || '26.6' }}
+  PROFILE: ${{ inputs.profile || 'ipados27' }}
+  UNIXNU_REF: ${{ inputs.unixnu_ref || '8542980d02b4d2cc5c32ee3542de1760b2562aac' }}
+  UEFI_REF: ${{ inputs.uefi_ref || 'c5793bc2c60a2e2f5d9fbaad8717ed3f2736bfd2' }}
+
+jobs:
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Parse every TOML file
+        run: |
+          python3 - <<'PY'
+          import pathlib, tomllib
+          for path in sorted(pathlib.Path('.').rglob('*.toml')):
+              with open(path, 'rb') as handle:
+                  tomllib.load(handle)
+              print('ok', path)
+          PY
+      - name: Porting record
+        run: |
+          ref="${{ inputs.unixnu_ref }}"
+          git clone --quiet https://github.com/UniXNU/UniXNU.git unixnu
+          git -C unixnu checkout --quiet "${ref:-8542980d02b4d2cc5c32ee3542de1760b2562aac}"
+          python3 unixnu/scripts/porting-record.py check --device .
+      - name: Evidence entries
+        run: |
+          python3 scripts/check-evidence.py --device . --self-test
+          python3 scripts/check-evidence.py --device .
+      - name: Package sources against their pin
+        run: |
+          curl -fsSL -o sheng.tar.gz "https://codeload.github.com/UniXNU/UniXNU-sheng/tar.gz/c8f92b208068eeaa4cd2b0f592671f04ee70076e"
+          tar xzf sheng.tar.gz
+          python3 scripts/import-generic-sources.py --source UniXNU-sheng-c8f92b208068eeaa4cd2b0f592671f04ee70076e --check
+          python3 scripts/import-generic-sources.py --source . --check
+      - name: Workflow lint
+        run: python3 scripts/check-workflows.py
+      - name: Reference audit (config fragments, patch series, DTS labels, archives, components)
+        run: |
+          curl -fsSL -o soc.tar.gz "https://codeload.github.com/UniXNU/UniXNU-sm8550-common/tar.gz/2dc650ca76ae38715cd0712e60a44b14fe251745"
+          tar xzf soc.tar.gz
+          python3 scripts/audit-references.py --device . --unixnu unixnu \
+            --soc UniXNU-sm8550-common-2dc650ca76ae38715cd0712e60a44b14fe251745
+      - name: Upstream patches still apply
+        run: |
+          git clone --quiet --depth 1 https://github.com/UniXNU/UniXNU.git patch-check
+          cd patch-check
+          git apply --check ../patches/upstream/0001-bootimg-text-offset-and-payload-in-image.patch
+          git apply --check ../patches/upstream/0002-catalog-fuxi-fts-touch.patch
+
+  boot-chain:
+    name: Boot chain only (firmware + boot image, no kernel)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - name: Checkout the device repository
+        uses: actions/checkout@v4
+        with:
+          path: device
+          persist-credentials: false
+      - name: Checkout UniXNU
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: ${{ env.UNIXNU_REF }}
+          path: unixnu
+          persist-credentials: false
+      - name: Apply the fuxi patches
+        run: |
+          cd unixnu
+          git apply ../device/patches/upstream/0001-bootimg-text-offset-and-payload-in-image.patch
+          git apply ../device/patches/upstream/0002-catalog-fuxi-fts-touch.patch
+      - name: Checkout the fuxi firmware
+        uses: actions/checkout@v4
+        with:
+          repository: OddlyLabs/uefi-fuxi
+          ref: ${{ env.UEFI_REF }}
+          path: uefi-fuxi
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Select Xcode
+        run: |
+          dir="/Applications/Xcode_${XCODE}.app"
+          if [ ! -d "$dir" ]; then
+            dir=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+            echo "::warning::Xcode ${XCODE} is not on this image; using ${dir:-none}"
+          fi
+          [ -n "$dir" ] && [ -d "$dir" ] || { echo "::error::no Xcode 26 on this image"; exit 1; }
+          echo "DEVELOPER_DIR=$dir/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$dir/Contents/Developer" xcodebuild -version
+      - name: Install host tools
+        run: |
+          brew install llvm lld dtc mtools openssl@3
+          # EDK2 CLANGPDB needs one LLVM release for clang, lld-link, llvm-lib and llvm-rc.
+          llvm_bin="$(brew --prefix llvm)/bin"
+          echo "$llvm_bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          ls "$llvm_bin"/clang "$llvm_bin"/llvm-lib "$llvm_bin"/llvm-rc "$(brew --prefix lld)/bin"/lld-link
+          dtc --version
+      - name: Preflight
+        working-directory: device
+        run: |
+          python3 scripts/preflight-build.py --unixnu ../unixnu --uefi ../uefi-fuxi --device . --skip-network
+      - name: Build the boot chain
+        working-directory: device
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/build-boot-chain.py --unixnu ../unixnu --uefi ../uefi-fuxi --device . \
+            --no-payload --workdir "$RUNNER_TEMP/boot-chain"
+          cp "$RUNNER_TEMP"/boot-chain/boot.img "$RUNNER_TEMP/boot-chain-boot.img"
+      - name: Upload the boot image and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-boot-chain-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/boot-chain/boot.img
+            ${{ runner.temp }}/boot-chain/boot.json
+            ${{ runner.temp }}/boot-chain/board/board.toml
+          if-no-files-found: warn
+          retention-days: 7
+
+  build:
+    name: fuxi 27 image (expected to fail until the gaps close)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 240
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - name: Checkout the device repository
+        uses: actions/checkout@v4
+        with:
+          path: device
+          persist-credentials: false
+      - name: Checkout UniXNU
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: ${{ env.UNIXNU_REF }}
+          path: unixnu
+          persist-credentials: false
+      - name: Apply the fuxi patches
+        run: |
+          cd unixnu
+          git apply ../device/patches/upstream/0001-bootimg-text-offset-and-payload-in-image.patch
+          git apply ../device/patches/upstream/0002-catalog-fuxi-fts-touch.patch
+          git status --short
+      - name: Checkout the fuxi firmware
+        uses: actions/checkout@v4
+        with:
+          repository: OddlyLabs/uefi-fuxi
+          ref: ${{ env.UEFI_REF }}
+          path: uefi-fuxi
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Select Xcode
+        run: |
+          dir="/Applications/Xcode_${XCODE}.app"
+          if [ ! -d "$dir" ]; then
+            dir=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+            echo "::warning::Xcode ${XCODE} is not on this image; using ${dir:-none}"
+          fi
+          [ -n "$dir" ] && [ -d "$dir" ] || { echo "::error::no Xcode 26 on this image"; exit 1; }
+          echo "DEVELOPER_DIR=$dir/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$dir/Contents/Developer" xcodebuild -version
+      - name: Install host tools
+        run: |
+          brew install llvm lld mtools dtc openssl@3
+          command -v unifdef >/dev/null || { brew install unifdef; echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"; }
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Prepare a build copy of the board
+        run: |
+          # The committed board keeps example = true so nothing builds it by accident. The CI copy flips
+          # the flag, so a run always reflects the current files and never the committed guard.
+          cp -R device "$RUNNER_TEMP/device"
+          sed -i '' 's/^example = true$/example = false/' "$RUNNER_TEMP/device/board.toml"
+          grep -n '^example' "$RUNNER_TEMP/device/board.toml"
+      - name: Resolve the profile and record what does not pin
+        working-directory: unixnu
+        run: |
+          set +e
+          if [ "$PROFILE" = macos27 ]; then defconfig=fuxi_macos_defconfig; os=macos-27; else defconfig=fuxi_ipados27_defconfig; os=27; fi
+          ./unixnu defconfig "$defconfig" --device "$RUNNER_TEMP/device" --os "$os"
+          ./unixnu status --device "$RUNNER_TEMP/device" --os "$os" --json > "$RUNNER_TEMP/status.json"
+          rc=$?
+          echo "status exit code: $rc"
+          python3 -c "import json,sys; d=json.load(open('$RUNNER_TEMP/status.json')); print(json.dumps(d, indent=1)[:4000])" || true
+          exit 0
+      - name: Build the kernel
+        working-directory: unixnu
+        env:
+          # prepare-xnu-source.py lists Apple sources through the GitHub API; anonymous calls hit the rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$PROFILE" = macos27 ]; then os=macos-27; else os=27; fi
+          ./unixnu build kernel --device "$RUNNER_TEMP/device" --os "$os"
+      - name: Build the payload, the firmware and the boot image
+        working-directory: unixnu
+        run: |
+          if [ "$PROFILE" = macos27 ]; then os=macos-27; else os=27; fi
+          ./unixnu build payload --device "$RUNNER_TEMP/device" --os "$os" --uefi "$GITHUB_WORKSPACE/uefi-fuxi"
+          ./unixnu build firmware --device "$RUNNER_TEMP/device" --os "$os" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG
+          mkdir -p "$RUNNER_TEMP/image"
+          ./unixnu bootimg --device "$RUNNER_TEMP/device" --os "$os" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG \
+            --dtb "$GITHUB_WORKSPACE/uefi-fuxi/Platforms/Xiaomi/fuxiPkg/FdtBlob/sm8550-xiaomi-fuxi.dtb" \
+            -o "$RUNNER_TEMP/image/boot.img"
+          cat "$RUNNER_TEMP/image/boot.json"
+      - name: Collect what the run produced
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          cp "$RUNNER_TEMP/status.json" "$RUNNER_TEMP/logs/" 2>/dev/null || true
+          find unixnu/out -path '*/logs/*.log' -size -20M -exec cp {} "$RUNNER_TEMP/logs/" \; 2>/dev/null || true
+          find unixnu/out -name boot.json -exec cp {} "$RUNNER_TEMP/logs/" \; 2>/dev/null || true
+          ls -l "$RUNNER_TEMP/logs"
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-27-build-logs-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/logs/*
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload the boot image
+        # Off by default: the image embeds the prelinked Apple kernel. The published fork encrypts its
+        # artifact to an owner key for this reason (ci/boot-image-recipient.pem).
+        if: always() && inputs.upload_image == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-27-boot-image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image/boot.img
+          if-no-files-found: warn
+          retention-days: 7
+
+  baseline:
+    name: Known-good iPadOS 17 image (published forks)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_baseline == true
+    runs-on: macos-26
+    timeout-minutes: 240
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+      BASELINE_DEVICE: 78f30b651c0ca6ea325682832bb25767523212f5
+      BASELINE_UNIXNU: 6ae4c252937ae1920ab68eaded10fc78447e0194
+    steps:
+      - name: Checkout the published fuxi device repository
+        uses: actions/checkout@v4
+        with:
+          repository: OddlyLabs/unixnu-fuxi
+          ref: ${{ env.BASELINE_DEVICE }}
+          path: fuxi
+          persist-credentials: false
+      - name: Checkout the fuxi fork of UniXNU
+        uses: actions/checkout@v4
+        with:
+          repository: OddlyLabs/UniXNU
+          ref: ${{ env.BASELINE_UNIXNU }}
+          path: unixnu
+          persist-credentials: false
+      - name: Checkout the fuxi firmware
+        uses: actions/checkout@v4
+        with:
+          repository: OddlyLabs/uefi-fuxi
+          ref: ${{ env.UEFI_REF }}
+          path: uefi-fuxi
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Select Xcode
+        run: |
+          dir="/Applications/Xcode_${XCODE}.app"
+          if [ ! -d "$dir" ]; then
+            dir=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+            echo "::warning::Xcode ${XCODE} is not on this image; using ${dir:-none}"
+          fi
+          [ -n "$dir" ] && [ -d "$dir" ] || { echo "::error::no Xcode 26 on this image"; exit 1; }
+          echo "DEVELOPER_DIR=$dir/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$dir/Contents/Developer" xcodebuild -version
+      - name: Install host tools
+        run: |
+          brew install llvm lld mtools dtc openssl@3
+          command -v unifdef >/dev/null || { brew install unifdef; echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"; }
+      - name: Build the 17 image
+        working-directory: unixnu
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SEED: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+        run: |
+          # The bring-up seed stands in until this phone's own platform seed is set as a secret.
+          seed="${SEED:-0x0123456789abcdef}"
+          ./unixnu defconfig fuxi_defconfig --device "$GITHUB_WORKSPACE/fuxi"
+          ./unixnu build kernel --device "$GITHUB_WORKSPACE/fuxi"
+          ./unixnu build payload --device "$GITHUB_WORKSPACE/fuxi" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --unique-chip-id "$seed"
+          ./unixnu build firmware --device "$GITHUB_WORKSPACE/fuxi" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG
+          mkdir -p "$RUNNER_TEMP/image"
+          ./unixnu bootimg --device "$GITHUB_WORKSPACE/fuxi" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG \
+            --dtb "$GITHUB_WORKSPACE/uefi-fuxi/Platforms/Xiaomi/fuxiPkg/FdtBlob/sm8550-xiaomi-fuxi.dtb" \
+            -o "$RUNNER_TEMP/image/boot.img"
+      - name: Upload the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-ipados17-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image/boot.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the boot image
+        # The image embeds the prelinked Apple kernel and the IPSW's device tree members. Tick
+        # upload_image for a private repository, or encrypt it the way the published fork does.
+        if: inputs.upload_image == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-ipados17-boot-image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image/boot.img
+          if-no-files-found: error
+          retention-days: 7

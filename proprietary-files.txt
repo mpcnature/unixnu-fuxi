@@ -1,0 +1,19 @@
+# Required firmware inputs: relative path | source | SHA-256 | consumer
+#
+# Nothing is filled in yet: this draft has no measured firmware inputs, and no extracted vendor
+# firmware is ever committed. Each entry below names what must be extracted from the phone's own
+# partitions (or the matching fastboot archive), the consumer that reads it, and the hash that has to
+# be recorded with it.
+#
+# | path                          | source                                   | consumer                    |
+# | firmware/a740_zap.mbn         | stock /vendor/firmware (or dsp partition) | Adreno740 / AdrenoMetal     |
+# | firmware/a740_sqe.fw          | stock /vendor/firmware                    | Adreno740 (SQE)             |
+# | firmware/a740_gmu.bin         | stock /vendor/firmware                    | Adreno740 (GMU)             |
+# | firmware/ath12k/WCN7850/hw2.0/board-2.bin | stock /vendor/firmware/ath12k | Ath12kWifi               |
+# | firmware/ath12k/WCN7850/hw2.0/firmware-2.bin | stock /vendor/firmware/ath12k | Ath12kWifi            |
+# | firmware/qca/hpnv21.bin, hpnv21g.bin | stock /vendor/firmware/qca      | QcaBluetooth                |
+# | firmware/adsp.mbn, adspsqnsys.img | stock /vendor/firmware           | AudioProbe / AdspProbe (later) |
+# | firmware/mba.mbn, modem.mbn, fsg.mbn | stock modem partition         | QcomBaseband (docs/GAPS.md G10) |
+#
+# The fuxi iPadOS 17 port needed none of these: its touch controller runs its firmware from its own
+# flash (53.42, same as /odm/firmware/st_fts_m3.ftb) and the host never writes it.

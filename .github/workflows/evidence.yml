@@ -1,0 +1,28 @@
+name: Evidence
+
+# A record entry that claims a host or device result must carry the command and the full source
+# revision, and its reference must resolve. This runs the checker and its own self-test.
+on:
+  push:
+    paths:
+      - 'porting.toml'
+      - 'docs/**'
+      - 'scripts/check-evidence.py'
+      - '.github/workflows/evidence.yml'
+  pull_request:
+    paths:
+      - 'porting.toml'
+      - 'docs/**'
+      - 'scripts/check-evidence.py'
+      - '.github/workflows/evidence.yml'
+  workflow_dispatch:
+
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Self-test
+        run: python3 scripts/check-evidence.py --device . --self-test
+      - name: Validate the record's evidence
+        run: python3 scripts/check-evidence.py --device .

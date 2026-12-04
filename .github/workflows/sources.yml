@@ -1,0 +1,32 @@
+name: Package sources
+
+# The source-storage recipe compiles the files in package/ from the board repository, so their identity
+# is part of the build input. This check fails when a copy drifts from its pinned origin.
+on:
+  push:
+    paths:
+      - 'package/**'
+      - 'scripts/import-generic-sources.py'
+      - '.github/workflows/sources.yml'
+  pull_request:
+    paths:
+      - 'package/**'
+      - 'scripts/import-generic-sources.py'
+      - '.github/workflows/sources.yml'
+  workflow_dispatch:
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    env:
+      SHENG: c8f92b208068eeaa4cd2b0f592671f04ee70076e
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the pinned origin
+        run: |
+          curl -fsSL -o sheng.tar.gz "https://codeload.github.com/UniXNU/UniXNU-sheng/tar.gz/${SHENG}"
+          tar xzf sheng.tar.gz
+      - name: Verify hashes and include closure against the origin
+        run: python3 scripts/import-generic-sources.py --source "UniXNU-sheng-${SHENG}" --check
+      - name: Verify the copies in this repository
+        run: python3 scripts/import-generic-sources.py --source . --check

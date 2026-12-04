@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// fuxi (Xiaomi 13) board device tree.
+//
+// Inherited from the fuxi iPadOS 17 draft (OddlyLabs/unixnu-fuxi dts/fuxi.dts), which was written
+// against the same SM8550 v2 (soc_id 519) DTSI as sheng. Only differences from sheng are called out;
+// everything unmarked matches sheng because the two boards are the same SoC.
+//
+// STATE: the /memory node is a 2 GiB placeholder, not this phone's map. Replace it with the measured
+// /memory and reserved-memory of the actual unit before the arm64e profiles are attempted
+// (docs/GAPS.md G2). DarwinBoot receives its window from [payload.adt] owned_memory_size, so a wrong
+// /memory here does not by itself break the first handoff, but it does break DMA and the SMMU mapping.
+/dts-v1/;
+/include/ "sm8550.dtsi"
+
+/ {
+    model = "Xiaomi 13";
+    compatible = "xiaomi,fuxi", "qcom,sm8550";
+
+    // PLACEHOLDER: 0x80000000 + 2 GiB, the same window sheng's DTS uses. fuxi starts its DDR at
+    // 0x80000000 as well (fuxi firmware dsc), but a 12 GB unit has more. See the note above.
+    memory@80000000 {
+        device_type = "memory";
+        reg = <0 0x80000000 0 0x80000000>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+        // Official DT /reserved-memory/splash_region and the firmware's "Display Reserved" region;
+        // identical on sheng. The firmware keeps the panel scanning out until the kernel takes over.
+        splash_region: framebuffer@b8000000 {
+            label = "cont_splash_region";
+            reg = <0 0xb8000000 0 0x2b00000>;
+            no-map;
+        };
+    };
+};
+
+// Core layout: cpu0-2 = A510 (E cluster), cpu3-7 = A715/A710/X3 (P cluster). Matches the ADT the fuxi
+// payload produced on hardware ("cpu0-2 cluster-type E, cpu3-7 P").
+&cpu0 { unixnu,cluster-type = "E"; };
+&cpu1 { unixnu,cluster-type = "E"; };
+&cpu2 { unixnu,cluster-type = "E"; };
+&cpu3 { unixnu,cluster-type = "P"; };
+&cpu4 { unixnu,cluster-type = "P"; };
+&cpu5 { unixnu,cluster-type = "P"; };
+&cpu6 { unixnu,cluster-type = "P"; };
+&cpu7 { unixnu,cluster-type = "P"; };
+
+&ufs { status = "okay"; };
+&ufsphy { status = "okay"; };
+&gpu { status = "okay"; };
+&gmu { status = "okay"; };
+&gpu_smmu { status = "okay"; };
+
+// Touch: sheng hard-codes the panel in package/TouchBoard.h and has no DT node; fuxi does the same in
+// package/FuxiTouchBoard.h. Same GENI SPI4 controller at 0xa90000, same GPIO44-47 and interrupt GPIO25;
+// the controller is an ST FTS (FTM5) on SPI at 12 MHz, reset on GPIO24, avdd from PM8010 LDO6. The
+// values live in the board header, not here, so the SMMU and GPIO tables stay with the driver that
+// owns them.
