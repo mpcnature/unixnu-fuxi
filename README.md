@@ -119,3 +119,5 @@ order and the recovery table.
 Licence: BSD-2-Clause-Patent, as the device repositories it derives from.
 
 scripts/preflight-build.py        checks a host before the first build (docs/BOOT-CHAIN.md)
+
+scripts/publish-and-run.py         creates the GitHub repository and dispatches the first build
