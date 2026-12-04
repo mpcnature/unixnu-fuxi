@@ -9,17 +9,30 @@ they are not equally ready — read the table before pressing Run.
 | Job | Runs on | When | Expected result today |
 | --- | --- | --- | --- |
 | `checks` | ubuntu-24.04 | every push, PR and dispatch | **green**: TOML parse, the project's porting-record checker, evidence validation with self-test, the 28 package sources against their pin, the two upstream patches, the workflow lint, and the 76-reference audit of `board.toml` against the pinned trees |
-| `build` | macos-26 | dispatch only | **red**, on purpose: this board's 27 profile needs `FuxiFtsTouch` in the catalog, the 27 GPU/display board scripts and a fuxi DTS fetcher (GAPS G4/G5/G7). The job still uploads `status.json` and the build logs |
+| `boot-chain` | macos-26 | dispatch only | **the one to run first**: installs the EDK2 tool set (`brew llvm`/`lld`), runs [`preflight-build.py`](../scripts/preflight-build.py), then [`build-boot-chain.py --no-payload`](../scripts/build-boot-chain.py) — firmware plus a kernel-less boot image. Uploads `boot.img`, `boot.json` and the board copy it built |
+| `build` | macos-26 | dispatch, `run_27_build: true` | **red**, on purpose: this board's 27 profile needs `FuxiFtsTouch` in the catalog, the 27 GPU/display board scripts and a fuxi DTS fetcher (GAPS G4/G5/G7). Opt-in so a first dispatch does not fail on it. The job still uploads `status.json` and the build logs |
 | `baseline` | macos-26 | dispatch, `build_baseline: true` | **green, expected**: builds the published iPadOS 17 fuxi image (`OddlyLabs/unixnu-fuxi` + `OddlyLabs/UniXNU` + `uefi-fuxi`), which is the only combination this phone is known to boot. It always uploads `boot.json`; the image itself only when `upload_image` is on |
 
 ## What you need before the first run
 
 1. Push this directory to a GitHub repository (it must be the repository root — `board.toml` at the top).
+   The repository is already a git repository with one commit:
+   `gh repo create unixnu-fuxi --private --source unixnu-fuxi --push` or add a remote and push.
 2. Actions enabled on the repository.
 3. Optional but recommended: repository secret `UNIXNU_UNIQUE_CHIP_ID` with this phone's platform seed.
    Without it the baseline job uses the bring-up seed `0x0123456789abcdef`, which is what the published
    fork's CI uses; it only reaches the touch probe's panic report, not userland.
 4. Nothing else. Both external repositories are public, so the default `GITHUB_TOKEN` is enough.
+
+## First dispatch
+
+```
+gh workflow run build.yml -f profile=ipados27 -f build_baseline=true -f run_27_build=false
+```
+
+Expected: `checks` green, `boot-chain` green (that is gate 1 of [`ROADMAP.md`](ROADMAP.md): firmware plus a
+kernel-less image, no phone involved), `baseline` green. Download the `fuxi-boot-chain-*` artifact — its
+`boot.img` is what `fastboot boot` takes.
 
 ## Running it
 

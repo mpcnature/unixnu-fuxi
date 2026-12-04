@@ -1,0 +1,7 @@
+# Keep the byte-level pins honest.
+#
+# package/ is imported from UniXNU-sheng and verified by SHA-256 (scripts/import-generic-sources.py), and
+# patches/ is applied by git on other machines. A checkout must not rewrite their line endings.
+* text=auto eol=lf
+package/** -text
+patches/** -text

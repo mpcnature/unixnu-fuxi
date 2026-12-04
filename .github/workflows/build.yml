@@ -35,6 +35,10 @@ on:
         description: Also build the known-good iPadOS 17 image from the published forks
         type: boolean
         default: true
+      run_27_build:
+        description: Also attempt the 27 kernel build (expected to fail until GAPS G4/G5/G7 close)
+        type: boolean
+        default: false
       upload_image:
         description: Upload the raw boot image (it carries Apple-derived kernel data)
         type: boolean
@@ -191,7 +195,7 @@ jobs:
 
   build:
     name: fuxi 27 image (expected to fail until the gaps close)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.run_27_build == true
     runs-on: macos-26
     timeout-minutes: 240
     env:
