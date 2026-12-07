@@ -32,9 +32,12 @@ CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
 # (docs/GAPS.md G3) and delete the loser here and the matching boot argument in board.toml.
 CONFIG_XNU_SHENG_PMGR=y
 
-# 17: a RAM disk handed over by the loader becomes a block device. 27 keeps it: both sheng 27
-# configurations set it for the Data seed.
-CONFIG_XNU_NATIVE_RAM_BLOCK=y
+# 17: a RAM disk handed over by the loader becomes a block device.
+# 27: OFF for now. CI run 47830148892 stopped the link with "NativeRamBlock requires the qualified
+# original storage/AES prelink closure": on the arm64e profiles the RAM block cannot be linked without
+# the original IOStorageFamily and SoftwareAES prelink closure (docs/STORAGE-FUXI.md, GAPS G6). The first
+# goal is a kernel that reaches bsd_init, so this comes back when that closure exists.
+# CONFIG_XNU_NATIVE_RAM_BLOCK is not set
 
 # 27: the display, GPU and (later) storage paths of the 27 recipes are the "native legacy" ones.
 CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
@@ -43,7 +46,9 @@ CONFIG_XNU_NATIVE_ADRENO=y
 # 17: bsd_init calls native_touch_probe(); the HID digitizer (ShengHidInput, unchanged copy from the
 # fuxi port) is force-loaded and registers its IOHIDDevice bindings. Both archives must be built before
 # the link, so their scripts also stay in [kernel] archives in board.toml.
-CONFIG_XNU_EXTRA_LD_ARCHIVES="{tree}/build/fuxi-touch/libFuxiTouch.a -Wl,-force_load,{tree}/build/fuxi-hid-input/libShengHidInput.a"
+# 17: the touch probe archive and the force-loaded HID digitizer, both built by board scripts the 27
+# port does not have yet (G5). Left out so the link can be reached; they return with the input work.
+# CONFIG_XNU_EXTRA_LD_ARCHIVES is not set
 
 # NOT SET on purpose, with the reason each one is missing:
 # CONFIG_XNU_SOURCE_STORAGE / CONFIG_XNU_OWNER_* : both sheng 27 configurations authorize the mounted

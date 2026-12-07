@@ -45,10 +45,12 @@ patch_series = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:p
 # firmware preparation for 27, the display 27 wrapper, the arm64e prelink reference build, and the
 # verified-root/source-storage recipe when the board adopts CONFIG_XNU_SOURCE_STORAGE. See
 # docs/GAPS.md G4-G7 for the exact source each one is ported from.
+# Minimal linkable set for the first 27 kernel: the four archives every profile shares. ShengUfs and
+# RamBlock need the storage closure (G6); Adreno740 needs the prepare-* generators (G4); GopFramebuffer and
+# AppleKeyStoreState return when their bindings are checked against the 27 kernelcache. Each one was in the
+# list until CI run 47830148892 showed the link stops at RamBlock first.
 archives = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform",
-            "component:ArmCpu", "build-libpthread-kernel.py", "component:ShengUfs", "component:RamBlock",
-            "component:Adreno740", "component:SoftwareAES", "component:AppleKeyStoreState",
-            "component:GopFramebuffer"]
+            "component:ArmCpu", "build-libpthread-kernel.py"]
 
 [device_tree]
 source = "device:dts/fuxi.dts"

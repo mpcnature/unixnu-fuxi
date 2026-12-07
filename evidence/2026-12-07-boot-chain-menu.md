@@ -31,8 +31,26 @@ Not yet observed: selecting an entry, the DarwinBoot band, the hand-off page (ke
 EL1, PARange), the kernel (this image has no payload). Those are the remaining rows of gate 1 in
 [`../docs/ROADMAP.md`](../docs/ROADMAP.md).
 
+## What the menu does without a payload
+
+Selecting any entry reports **"no operating system found"**, and the firmware log shows
+`setupkeypad: failed to locate STI device path! status = not found`.
+
+Both are consistent with an image that carries no payload:
+
+- the menu's entries need a payload FAT volume containing `EFI/UniXNU/unixnu.toml`; this image was built with
+  `--no-payload` (`payload_carrier = ramdisk`, `payload_bytes = 0`), so there is nothing for an entry to load
+  and the manager reports that it found no OS;
+- `setupkeypad` is the firmware's keypad/keyboard path asking EFI for a Simple Text Input device path; the
+  phone's keys still drive the menu, so this is a device-path warning on an input class the board does not
+  populate, not a failure of the menu itself.
+
+So the kernel-less image proves the chain up to and including the menu, and stops there by construction. The
+DarwinBoot band and the hand-off page need an image **with** a payload.
+
 ## Still missing for a complete record
 
 - the device's `fastboot getvar product` string (to name the unit in future entries);
 - a panel photograph;
-- the entry selection result.
+- the entry selection result with a payload-carrying image (the menu's "no operating system found" is the
+  payload-less behaviour, not an entry failure).
