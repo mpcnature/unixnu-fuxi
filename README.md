@@ -13,12 +13,12 @@ profiles:
 | iOS 27 generation | `ipados-27.0.1-24A446` | iPad17,3 |
 | macOS 27 | `macos-27.3-26C5035r` | Mac17,11 |
 
-**Status: draft.** No image has been built and no image has booted. `board.toml` sets
-`example = true`, which makes the build driver refuse to produce one, and every area of `porting.toml`
-is `planned`. The build path now runs on GitHub's macOS runners
-([`.github/workflows/build.yml`](.github/workflows/build.yml), explained in [`docs/CI.md`](docs/CI.md)),
-which supplies the macOS host this workspace does not have — that workflow has not been run yet either,
-and the 27 job is expected to fail until GAPS G4/G5/G7 close. The eleven blocking items are in [`docs/GAPS.md`](docs/GAPS.md); the order of work is in
+**Status: gate 1 built, nothing booted.** The boot chain now builds on GitHub Actions: run
+[47344215703](https://github.com/mpcnature/unixnu-fuxi/actions/runs/47344215703) produced `SILICIUM_UEFI.fd`
+and a 1,929,216-byte kernel-less `boot.img` (v0 header, text offset 0, no ramdisk), recorded as the first
+`host-verified` area in `porting.toml`. No phone has run it, so the ABL, the panel and DarwinBoot remain
+unobserved. The 27 kernel job is opt-in (`run_27_build`) and still fails until GAPS G4/G5/G7 close. The
+eleven blocking items are in [`docs/GAPS.md`](docs/GAPS.md); the order of work is in
 [`docs/PORT-PLAN.md`](docs/PORT-PLAN.md); the host, build and RAM-only boot procedure is in
 [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 

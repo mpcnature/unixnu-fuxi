@@ -19,7 +19,7 @@ Reading the levels as the record format defines them:
 | Area | This repository (fuxi, 27) | `OddlyLabs/unixnu-fuxi` @ `78f30b6` (fuxi, iPadOS 17) | `UniXNU-sheng` @ `c8f92b2` (sheng, iPadOS 27 / macOS 27) |
 | --- | --- | --- | --- |
 | Configuration | planned | implemented | implemented |
-| Firmware and boot | planned | **host-verified** (6 evidence entries) | implemented |
+| Firmware and boot | **host-verified** (CI run 47344215703: firmware + kernel-less boot image) | **host-verified** (6 evidence entries) | implemented |
 | CPU and interrupts | planned | implemented | implemented |
 | Memory and DMA | planned | implemented | implemented |
 | Storage and root | planned | implemented | implemented |
