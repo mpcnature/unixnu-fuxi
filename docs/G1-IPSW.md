@@ -96,7 +96,7 @@ curl -fsSL -o ipsw/reference-ipados-27.0.1-24A446/profile.toml \
 | board_id | 8 (`0x08`) |
 | DeviceClass | `v57ap` |
 | KernelCache | `kernelcache.release.v57` |
-| KernelCache SHA-256 | `594bb83a240f165b2f7494e442287c4957ac60b45034588cbffaf8bc7b88ae8f` |
+| KernelCache raw member SHA-256 | `594bb83a240f165b2f7494e442287c4957ac60b45034588cbffaf8bc7b88ae8f` |
 | DeviceTree | `Firmware/all_flash/DeviceTree.v57ap.im4p` |
 | Fetch members | KernelCache, DeviceTree, StaticTrustCache, Cryptex1,SystemTrustCache, Cryptex1,AppTrustCache, OS |
 
@@ -106,13 +106,19 @@ derived from `DeviceClass v57ap` with the reference convention (`j820ap -> J820/
 the DeviceTree is a DER IM4P with an LZFSE (`bvx2`) payload and a local decoder could not be fetched
 while the network was resetting TLS. Treat `V57`/`V57AP` as a draft until the DeviceTree is read.
 
-Still `REQUIRED` in the draft: `[kernel.prelink] slide` and `early_security_init`, and the four
-`[root]` window digests/UUIDs. `roots` carries the 31-entry iPadOS 27 list as a starting point,
-marked in the file as a reference to verify against the iPhone kernelcache.
+Still `REQUIRED` in the draft: `[kernel.prelink] kernelcache_sha256`, `slide` and
+`early_security_init`, and the four `[root]` window digests/UUIDs. The kernelcache pin is separate
+from the raw member hash: `docs/concepts/prelink.md` says the prelink pins the arm64 slice of the
+LZFSE payload, which is not the `IM4P` member in `[ipsw.sha256]`. `roots` carries the 31-entry
+iPadOS 27 list as a starting point, marked in the file as a reference to verify against the iPhone
+kernelcache.
 
 The scaffold also writes an `[ipsw.sha256]` table with the kernelcache member pin. The pinned
 iPadOS 27 profile does not carry that table (it pins the kernelcache only under
 `[kernel.prelink].kernelcache_sha256`), so confirm the loader accepts it before relying on it.
+
+The BuildManifest `Digest` for `OS` and `Cryptex1,SystemOS` is 48 bytes (SHA-384), not the 32-byte
+SHA-256 the `[root]` fields hold; those four fields still require the decrypted window images.
 
 ## What this does not prove
 
