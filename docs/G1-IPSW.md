@@ -125,8 +125,11 @@ sha256sum kernelcache.bin
 ```
 
 Still `REQUIRED` in the draft: `[kernel.prelink] slide` and `early_security_init`, and the four
-`[root]` window digests/UUIDs. `roots` carries the 31-entry iPadOS 27 list as a starting point,
-marked in the file as a reference to verify against the iPhone kernelcache.
+`[root]` window digests/UUIDs. `roots` carries the 31-entry iPadOS 27 list as a starting point:
+all 31 bundle identifiers occur in the decoded iPhone kernelcache, so the list is valid as
+identifiers, though the prelink closure itself is not proven. The kernelcache is a stripped
+`MH_FILESET` with no `LC_SYMTAB`, so `early_security_init` cannot be read from symbols and still
+needs disassembly of the AMFI kext.
 
 The scaffold also writes an `[ipsw.sha256]` table with the kernelcache member pin. The pinned
 iPadOS 27 profile does not carry that table (it pins the kernelcache only under
