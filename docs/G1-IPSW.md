@@ -103,9 +103,10 @@ curl -fsSL -o ipsw/reference-ipados-27.0.1-24A446/profile.toml \
 | DeviceTree identity | `target-type V57`, `target-sub-type V57AP`, `compatible V57AP`, `model iPhone18,3` |
 | Fetch members | KernelCache, DeviceTree, StaticTrustCache, Cryptex1,SystemTrustCache, Cryptex1,AppTrustCache, OS |
 
-The scaffold wrote a draft under `~/ipsw/ios-27.0.1-24A446/` (not committed; the profile belongs
-in UniXNU): `profile.toml`, `configs/ios.config` and `patches/xnu/series`. The DeviceTree and the
-kernelcache were decoded locally with the Apple open-source decoder from `github.com/lzfse/lzfse`;
+The scaffold wrote a draft under `~/ipsw/ios-27.0.1-24A446/`; a staging copy is committed under
+[`G1-PROFILE/ios-27.0.1-24A446/`](G1-PROFILE/ios-27.0.1-24A446/) (the board build does not load it;
+copy it into UniXNU): `profile.toml`, `configs/ios.config` and `patches/xnu/series`. The DeviceTree
+and the kernelcache were decoded locally with the Apple open-source decoder from `github.com/lzfse/lzfse`;
 both IM4P payloads are LZFSE (`bvx2`). The DeviceTree gives `target-type V57`, `target-sub-type
 V57AP`, `compatible V57AP`, `model iPhone18,3`.
 
