@@ -135,9 +135,14 @@ filesets share the `__TEXT` base `0xfffffe0007004000`, so the prelink slide is c
 
 Still `REQUIRED` in the draft: only the four `[root]` window digests/UUIDs. They need the
 decrypted OS/SystemOS images (the BuildManifest `Digest` is SHA-384 of the AEA member, not the
-32-byte SHA-256 of the decoded window). `roots` carries the 31-entry iPadOS 27 list as a starting
-point: all 31 bundle identifiers occur in the decoded iPhone kernelcache, so the list is valid as
-identifiers, though the prelink closure itself is not proven.
+32-byte SHA-256 of the decoded window). The `SystemVolume` and `Cryptex1,SystemVolume` `.root_hash`
+members are not those digests: they are IM4P `isys`/`cssy` files carrying a 32-byte APFS root hash
+(iPad 24A446 cross-check: `1c4f857c…`/`26585a68…`, while the reference profile's
+`os_image_sha256`/`systemos_image_sha256` are `8a12…`/`d5b4…`). Decrypting the AEA windows needs
+macOS `/usr/bin/aea` (UniXNU `scripts/unixnu/ipsw.py`), which this host does not have; the same
+block prevents the `dyld_shared_cache` ABI audit. `roots` carries the 31-entry iPadOS 27 list as a
+starting point: all 31 bundle identifiers occur in the decoded iPhone kernelcache, so the list is
+valid as identifiers, though the prelink closure itself is not proven.
 
 `[ipsw.sha256]` is a real profile section (`docs/reference/configuration.md`): it pins the extracted
 member by file name, so the raw member hash belongs there. The `[kernel.prelink]` pin is the
