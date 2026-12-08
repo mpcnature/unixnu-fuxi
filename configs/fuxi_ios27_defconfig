@@ -1,0 +1,63 @@
+# Kernel configuration for the iOS 27.0.1 (arm64e) profile, fuxi: the storage-disabled first-kernel
+# variant. The iPadOS defconfig keeps the eMMC/display/GPU/PMGR paths; this one links only what the
+# iPhone profile's minimal components provide.
+#
+# Assembled from the device-verified fuxi iPadOS 17 recipe (OddlyLabs/unixnu-fuxi, configs/fuxi_defconfig)
+# and the two sheng 27 defconfigs, which are identical to each other. Values carried from 17 are marked
+# "17"; values taken from sheng's 27 recipe are marked "27". Nothing here has been built on fuxi yet:
+# the repository is a draft (board.toml example = true).
+#
+# CONFIG_XNU_<NAME> becomes XNU_<NAME> for the kernel build script. y and n are 1 and 0, a quoted string
+# or a number passes through, {tree} is the build tree.
+
+# 27: both sheng 27 configurations select archives explicitly; the arch fragment does it too, but the
+# 27 recipes are written with this set. 17: the arch fragment set it implicitly.
+CONFIG_XNU_BUILD_ARCHIVES=y
+# 27: builds corecrypto from source for the arm64e collection.
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+CONFIG_XNU_SOURCE_CORECRYPTO14=y
+CONFIG_XNU_SOURCE_PTHREAD=y
+CONFIG_XNU_ARM_DT_PLATFORM=y
+CONFIG_XNU_ARMCPU=y
+CONFIG_XNU_ARMVIRT_PLATFORM=n
+
+# 17: without it PE_create_console maps PLATFORM_PANIC_LOG_PADDR 0x3c0fc000 (RAM on a Raspberry Pi 3),
+# reads it and zeroes 16 KiB there; on SM8550 nothing covers that address. Kept for 27.
+CONFIG_XNU_DT_PANIC_REGION=y
+
+# 27: the arm64e kernelcache is an MH_FILESET; the prelink keeps chained fixups.
+CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
+
+# The first iOS 27 kernel uses sheng's vmm-present route, not the 17 port's PMGR bridge: AMFI does not
+# wait for an ApplePMGRNub. board.toml sets [adt.defaults.u32] vmm-present = 1 and the iOS kernel args
+# drop sheng-pmgr=2 (docs/GAPS.md G3).
+# CONFIG_XNU_SHENG_PMGR is not set
+
+# 17: a RAM disk handed over by the loader becomes a block device.
+# 27: OFF for now. CI run 47830148892 stopped the link with "NativeRamBlock requires the qualified
+# original storage/AES prelink closure": on the arm64e profiles the RAM block cannot be linked without
+# the original IOStorageFamily and SoftwareAES prelink closure (docs/STORAGE-FUXI.md, GAPS G6). The first
+# goal is a kernel that reaches bsd_init, so this comes back when that closure exists.
+# CONFIG_XNU_NATIVE_RAM_BLOCK is not set
+
+# The first iOS 27 kernel links without the unported display/GPU drivers; they return with G4/G7.
+# CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set
+# CONFIG_XNU_NATIVE_ADRENO is not set
+
+# 17: bsd_init calls native_touch_probe(); the HID digitizer (ShengHidInput, unchanged copy from the
+# fuxi port) is force-loaded and registers its IOHIDDevice bindings. Both archives must be built before
+# the link, so their scripts also stay in [kernel] archives in board.toml.
+# 17: the touch probe archive and the force-loaded HID digitizer, both built by board scripts the 27
+# port does not have yet (G5). Left out so the link can be reached; they return with the input work.
+# CONFIG_XNU_EXTRA_LD_ARCHIVES is not set
+
+# NOT SET on purpose, with the reason each one is missing:
+# CONFIG_XNU_SOURCE_STORAGE / CONFIG_XNU_OWNER_* : both sheng 27 configurations authorize the mounted
+#   root from owner-signed windows. The signed headers are per OS profile and already match this
+#   profile's [root] digests, so they are not the gap; the gap is the runtime archive, whose recipe
+#   resolves board package sources this repository does not have yet (docs/STORAGE-FUXI.md, G6).
+#   Until then the iPadOS 17 path (native UFS + RAM block + mockfs) is the only one with any hope of
+#   reaching launchd.
+# CONFIG_XNU_OWNER_DATA_VOLUME_UUID : belongs with the Data seed of this board, not with sheng's UUID.
+# CONFIG_XNU_NATIVE_UFS : fuxi's UFS is the same SM8550 host; ShengUfs is selected as a component, but
+#   the 17 board left the in-kernel option off and reached only the root-device wait (see the record).

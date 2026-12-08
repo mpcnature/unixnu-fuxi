@@ -284,7 +284,7 @@ jobs:
         working-directory: unixnu
         run: |
           set +e
-          if [ "$PROFILE" = macos27 ]; then defconfig=fuxi_macos_defconfig; else defconfig=fuxi_ipados27_defconfig; fi
+          if [ "$PROFILE" = macos27 ]; then defconfig=fuxi_macos_defconfig; elif [ "$PROFILE" = ios27 ]; then defconfig=fuxi_ios27_defconfig; else defconfig=fuxi_ipados27_defconfig; fi
           ./unixnu defconfig "$defconfig" --device "$RUNNER_TEMP/device" --os "$OS_NAME"
           ./unixnu status --device "$RUNNER_TEMP/device" --os "$OS_NAME" --json > "$RUNNER_TEMP/status.json"
           rc=$?
