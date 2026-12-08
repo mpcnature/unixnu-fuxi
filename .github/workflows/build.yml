@@ -39,6 +39,10 @@ on:
         description: Also attempt the 27 kernel build (expected to fail until GAPS G4/G5/G7 close)
         type: boolean
         default: false
+      run_boot_chain:
+        description: Also build the kernel-less boot chain (skip to leave the macOS runner to the kernel build)
+        type: boolean
+        default: false
       upload_image:
         description: Upload the raw boot image (it carries Apple-derived kernel data)
         type: boolean
@@ -121,7 +125,7 @@ jobs:
 
   boot-chain:
     name: Boot chain only (firmware + boot image, no kernel)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.run_boot_chain == true
     runs-on: macos-26
     timeout-minutes: 120
     env:
