@@ -87,6 +87,11 @@ jobs:
           git clone --quiet https://github.com/UniXNU/UniXNU.git unixnu
           git -C unixnu checkout --quiet "${ref:-8542980d02b4d2cc5c32ee3542de1760b2562aac}"
           python3 unixnu/scripts/porting-record.py check --device .
+      - name: Install the staged iOS 27 profile
+        run: |
+          test -f docs/G1-PROFILE/ios-27.0.1-24A446/profile.toml
+          cp -R docs/G1-PROFILE/ios-27.0.1-24A446 unixnu/profiles/os/
+          ls -l unixnu/profiles/os/ios-27.0.1-24A446
       - name: Evidence entries
         run: |
           python3 scripts/check-evidence.py --device . --self-test
