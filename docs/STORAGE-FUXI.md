@@ -90,8 +90,8 @@ at run time with a PAC fault that looks like a pointer-authentication problem, n
 
 | Input | Status |
 | --- | --- |
-| userdata `first_lba`, `last_lba`, `lba_bytes` | missing (G8) — sheng's are `3094592`, `64007162`, `4096` |
-| `data_gib` for the persistent store | missing (G8) — must clear the 16.26 GiB root set with margin |
+| userdata `first_lba`, `last_lba`, `lba_bytes` | measured 2026-12-08: `3110976`, `124331002`, `4096` (462.4 GiB; [`../evidence/2026-12-08-fuxi-storage.md`](../evidence/2026-12-08-fuxi-storage.md)) |
+| `data_gib` for the persistent store | set to 400 GiB; 400 + 16.26 GiB root set fits in 462.4 GiB with ~46 GiB margin; the dry-run is pending (G8) |
 | UFS LUN, host/PHY registers, clocks, resets, regulator, SMMU stream | missing (storage area inputs) |
 | `<window>.vroot` objects written into userdata | missing — produced by `make-root-policies.py` or reused from a sheng userdata image |
 | policy directory under `scripts/policies/<profile>/` | reusable as-is, or regenerate with a fuxi anchor |

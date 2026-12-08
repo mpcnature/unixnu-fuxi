@@ -118,12 +118,15 @@ unique_chip_id = "required"
 owned_memory_size = "0x130000000"
 
 # Userland runtime for the iPadOS 27 profile. The tool and the trust components come from the profile's
-# own fetch list (KernelCache, DeviceTree, StaticTrustCache, Cryptex1,SystemTrustCache). data_gib is
-# absent for the same reason as in the macOS override: fuxi's userdata range is not measured yet (G8).
+# own fetch list (KernelCache, DeviceTree, StaticTrustCache, Cryptex1,SystemTrustCache). The 12 GB
+# unit's userdata is 462.4 GiB (3,110,976..124,331,002 at 4 KiB, evidence/2026-12-08-fuxi-storage.md);
+# data_gib = 400 leaves ~46 GiB for the 16.26 GiB root set and margin. The dry-run capacity check
+# still has to pass (G8).
 [payload.runtime]
 tool = "scripts/build-boot-runtime.py"
 target = "ios27"
 build = "24A446"
+data_gib = 400
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache"]
 
 [payload.install]
@@ -131,6 +134,14 @@ title = "Install and boot"
 confirm = "ERASE all user data and install iPadOS 27 again?"
 confirm_titles = ["Erase Data, skip Hello, boot", "Erase Data, show Hello, boot"]
 confirm_args = ["data-reset=1", "data-reset=2"]
+
+# Measured GPT on the 12 GB unit, 2026-12-08: UFS LUN 0 uses 4 KiB logical sectors; userdata is
+# 3,110,976..124,331,002 (496,517,230,592 bytes). The OS profile's [userdata].windows merges over
+# this table. See evidence/2026-12-08-fuxi-storage.md.
+[userdata]
+first_lba = 3110976
+last_lba = 124331002
+lba_bytes = 4096
 
 [package]
 unixnu = "../UniXNU"
@@ -210,8 +221,8 @@ audio_target = "arm64e-apple-macos27.0"
 wifi_target = "macos27"
 bluetooth_target = "macos27"
 wifi_bin_prefix = "bin"
-# data_gib is deliberately absent: the persistent Data store must fit fuxi's userdata partition, whose
-# LBA range is not recorded for this unit yet (docs/GAPS.md G8). The build stops until it is set.
+# Inherits data_gib = 400 from [payload.runtime]; the 12 GB unit's userdata is 462.4 GiB
+# (evidence/2026-12-08-fuxi-storage.md). The dry-run capacity check still has to pass (G8).
 
 [os_overrides."macos-27.3-26C5035r".bootimg]
 max_image_bytes = 202375168
