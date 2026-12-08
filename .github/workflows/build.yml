@@ -52,8 +52,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}-${{ inputs.profile }}
-  cancel-in-progress: true
+  group: build-${{ github.ref }}-${{ github.event_name }}-${{ inputs.profile || 'default' }}
+  cancel-in-progress: false
 
 defaults:
   run:
