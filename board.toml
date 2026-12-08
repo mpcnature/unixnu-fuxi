@@ -201,8 +201,9 @@ confirm_args = ["data-reset=1"]
 # T6050, the chip of Mac17,11 (the macOS 27.3 profile's product).
 chip_id = "6050"
 # REQUIRED: the DarwinBoot hand-off page has not reported the firmware window. The unit's Android map
-# shows an 8.663 GiB usable run at 0x8C0000000 (the 9.00 GiB System RAM span minus the 0.337 GiB
-# reserved tail), so 6 GiB is plausible; the old 5 GiB firmware row is contradicted, not confirmed
+# shows an 8.663 GiB usable hardware run at 0x8C0000000, but uefi-fuxi's FuxiBootMemoryDxe
+# ADD_BELOW SIZE_4GB caps unclaimed additions above 4 GiB, so the firmware-visible row is the
+# 17 port's 5 GiB. 6 GiB needs a firmware change; the value stays REQUIRED
 # (docs/MEMORY-FUXI.md, evidence/2026-12-08-fuxi-memory.md).
 owned_memory_size = "REQUIRED"
 owned_memory_excluded_ranges = 64

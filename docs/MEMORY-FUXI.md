@@ -53,16 +53,18 @@ The fuxi iPadOS 17 port recorded these high rows after narrowing the **firmware*
 It also recorded that `0x8B9D00000..0x8C0000000` is not listed as RAM even though 28 MiB of it is RAM
 on both units, because that range borders holes that move with the DDR size.
 
-The 5 GiB row is **contradicted** by the stock device tree and `/proc/iomem` on this 12 GB unit, which
-show 3 GiB + 6 GiB contiguous. The difference is most likely a firmware reservation (or a different
-unit/boot state) that Android does not show as a hole: the 17 port read the UEFI firmware map, not the
-Android map. The firmware map is therefore still the authority for the DarwinBoot window.
+The 5 GiB row is **explained by the firmware**, not by a missing hole in the hardware map. The stock
+Android tree and `/proc/iomem` show 3 GiB + 6 GiB contiguous, but `uefi-fuxi`'s
+`FuxiBootMemoryDxe.c` adds unclaimed DRAM only below `ADD_BELOW SIZE_4GB` (with
+`ADD_LIMIT SIZE_1GB`), so it does not add the 9 GiB high row. The firmware sees only what the previous
+stage installed, which the 17 port recorded as 5 GiB. The firmware map remains the authority for the
+DarwinBoot window.
 
 ## Arithmetic and decision
 
-The Android map has an 8.663 GiB usable hole-free run, so a 6 GiB macOS window is no longer
-memory-blocked **on that reading**. It is not yet proven for DarwinBoot: the firmware may reserve part
-of the run.
+The Android map has an 8.663 GiB usable hole-free **hardware** run, but the current firmware's 4 GiB
+`ADD_BELOW` cap means a 6 GiB macOS window is **not available without a firmware change** (raise
+`ADD_BELOW`/install the high row) or a previous-stage map that already exposes it.
 
 | If the DarwinBoot hand-off page reports | Then |
 | --- | --- |
@@ -73,7 +75,9 @@ of the run.
 ## What is still missing
 
 - the `uefi-fuxi` `fuxiPkg` memory map and the **DarwinBoot hand-off page** (kernel pa, window, video
-  base, EL1, PARange), which is what the firmware actually publishes;
+  base, EL1, PARange), which is what the firmware actually publishes; the current
+  `FuxiBootMemoryDxe` `ADD_BELOW SIZE_4GB` cap is the known reason the full high row is not exposed, so
+  a firmware change (or a previous stage that installs it) is part of this item;
 - the ADT `/chosen/memory-map` from that boot;
 - the 8 GB unit's map (this measurement is the 12 GB unit);
 - the remaining low `/reserved-memory` carveouts in `dts/fuxi.dts`; the high run has none.

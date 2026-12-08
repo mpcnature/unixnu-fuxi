@@ -1,7 +1,7 @@
 # UniXNU-fuxi — Xiaomi 13 on the arm64e generation
 
 **当前状态（中文）**：这是一个移植工作区，不是可启动成品。引导链已在 CI 构建，并在真机上用 `fastboot boot` 跑到 UniXNU 菜单（未写任何分区、镜像无内核 payload）；`firmware` 和 `memory` 区因此是 `device-verified`，其余 15 个领域仍为 `planned`。
-`board.toml` 保持 `example = true`，构建驱动会拒绝出镜像；11 项阻塞在 [`docs/GAPS.md`](docs/GAPS.md)（G1 现在有 iPhone 17 / iOS 27.0.1 24A446 的 profile 草稿，只剩 4 个 root 窗口字段，见 [`docs/G1-IPSW.md`](docs/G1-IPSW.md)；G2 内存窗口未测；G3 fuxi 未做 arm64e 检查）。
+`board.toml` 保持 `example = true`，构建驱动会拒绝出镜像；11 项阻塞在 [`docs/GAPS.md`](docs/GAPS.md)（G1 现在有 iPhone 17 / iOS 27.0.1 24A446 的 profile 草稿，只剩 4 个 root 窗口字段，见 [`docs/G1-IPSW.md`](docs/G1-IPSW.md)；G2 已测 12 GB 硬件内存图（8.663 GiB 可用；固件 `ADD_BELOW` 后可见 5 GiB，固件窗口待 hand-off）；G3 已读 EL0 ID 寄存器（PAC 字段非零），EL1 key/PACIA 待跑）。
 施工顺序在 [`docs/PORT-PLAN.md`](docs/PORT-PLAN.md)（含基带专章），上机与「不写 flash、只用 `fastboot boot`」的流程在 [`docs/RUNBOOK.md`](docs/RUNBOOK.md)。
 
 Port workspace for the Xiaomi 13 (`fuxi`, SM8550 v2, `soc_id` 519) against UniXNU's two arm64e
@@ -64,7 +64,7 @@ options**. The measured diff and the two ways to reconcile it are in [`docs/TREE
 board.toml               board identity, both profiles, macOS overrides
 feeds.toml               SM8550 source pin (the 26/27 series)
 configs/                 fuxi_ipados27_defconfig, fuxi_macos_defconfig
-dts/fuxi.dts             board tree (memory node still a placeholder - G2)
+dts/fuxi.dts             board tree (measured 12 GB memory map; firmware window pending - G2)
 patches/xnu-12377/       board patch series (empty; the two 17-era patches must be ported - G3, G5)
 patches/upstream/        the two upstream patches the port needs, apply-checked (see its README)
 porting.toml             the record: 17 areas, firmware and memory device-verified, the rest planned, with inputs and next actions

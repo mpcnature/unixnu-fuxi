@@ -15,7 +15,7 @@ inherits a corrected sentence without knowing why it changed.
 | 5 | sheng's macOS window (`0x180000000`, 6 GiB) is the value to adapt | The largest hole-free run in fuxi's measured rows is **5.00 GiB**; 6 GiB has nowhere to sit. The 4.75 GiB iPadOS window does fit | [`MEMORY-FUXI.md`](MEMORY-FUXI.md), GAPS G2, `board.toml` |
 | 6 | A record entry is trustworthy because someone wrote it | Nothing checked the evidence schema. Now `scripts/check-evidence.py` rejects a host/device entry without a command or a 40-character revision, or with an unresolvable reference, and self-tests that rejection | `scripts/check-evidence.py`, `evidence.yml` |
 | 7 | The fork's two boot-image behaviours could be cherry-picked | Upstream refactored to `boot_template.py` + `kernel_compression` after the fork was cut, so they had to be re-implemented; the first diff was 27 KB of whole-file churn from CRLF before normalising to 5 hunks | [`patches/upstream/`](../patches/upstream/README.md) |
-| 8 | The 12 GB unit's high row is 5.00 GiB and sheng's 6 GiB cannot fit | The unit's own `/proc/iomem` and `/proc/device-tree/memory` show `0x8C0000000+0xC0000000` and `0x980000000+0x180000000`, contiguous to `0xB00000000`; `window-candidates.py` reports a 9.00 GiB System RAM span, but the iomem reserved tail from `0xAEA700000` leaves **8.663 GiB usable**. The 5 GiB row was a firmware-map narrowing, not the stock map; the DarwinBoot hand-off page still has to confirm the window | [`MEMORY-FUXI.md`](MEMORY-FUXI.md), GAPS G2, `porting.toml` memory, [`../evidence/2026-12-08-fuxi-memory.md`](../evidence/2026-12-08-fuxi-memory.md) |
+| 8 | The 12 GB unit's high row is 5.00 GiB because that is what the hardware has | The stock `/proc/iomem` and `/proc/device-tree/memory` show `0x8C0000000+0xC0000000` and `0x980000000+0x180000000`, contiguous to `0xB00000000`: a 9.00 GiB System RAM span, **8.663 GiB usable in hardware** after the reserved tail. But `uefi-fuxi`'s `FuxiBootMemoryDxe` adds unclaimed DRAM only below `ADD_BELOW SIZE_4GB`, so the firmware-visible high row remains the 17 port's 5.00 GiB. The 5 GiB ceiling is firmware-imposed, not hardware; a 6 GiB macOS window needs a firmware change | [`MEMORY-FUXI.md`](MEMORY-FUXI.md), GAPS G2, `porting.toml` memory, [`../evidence/2026-12-08-fuxi-memory.md`](../evidence/2026-12-08-fuxi-memory.md) |
 
 ## What never changed
 
@@ -33,6 +33,6 @@ inherits a corrected sentence without knowing why it changed.
 
 A porting record that only lists conclusions is unfalsifiable. The corrections above each changed where
 work went: G6's ownership and G4's shared/board split stopped forks of shared scripts, the 5 GiB ceiling
-stopped a 6 GiB window that the firmware map did not support, and round 8 withdrew that ceiling when the
-unit's own map showed an 8.663 GiB usable run. That is the return on measuring before writing — including
-measuring again.
+stopped a 6 GiB window that the firmware map did not support, and round 8 showed the ceiling is
+firmware-imposed (8.663 GiB hardware, 5 GiB firmware) rather than a hardware limit. That is the return
+on measuring before writing — including measuring the firmware.

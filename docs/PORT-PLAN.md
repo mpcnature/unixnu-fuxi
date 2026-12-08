@@ -36,8 +36,9 @@ page (kernel pa, window, video base, EL1, PARange). On the iPadOS 17 port this p
 `0x8C007C000`, window `0x130000000`, video `0xB8000000` 1080x2400 4320-byte rows.
 
 The window itself is a memory-map question with its own page: [`MEMORY-FUXI.md`](MEMORY-FUXI.md)
-records the 2026-12-08 Android map (3 GiB + 6 GiB contiguous, an 8.663 GiB usable hole-free run) and
-why the DarwinBoot hand-off page, not the Android map, is the authority for the macOS window.
+records the 2026-12-08 Android map (3 GiB + 6 GiB contiguous, an 8.663 GiB hardware usable run) and
+why `uefi-fuxi`'s `ADD_BELOW SIZE_4GB` cap leaves the firmware-visible row at 5 GiB, so the DarwinBoot
+hand-off page — not the Android map — is the authority for the macOS window.
 
 If the ABL answers `Invalid Parameter` the container is v4; if it answers `Load Error` the shim
 advertises a nonzero text offset. Both are settled in `board.toml` already.

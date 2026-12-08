@@ -62,16 +62,24 @@ all below `0x100000000` (`0x80000000`–`0xf7c00000`) or in the `0x9b...`/`0xd..
 DTS node overlaps `0x8C0000000 .. 0xB00000000`. The iomem **reserved children** do: the 0.337 GiB tail
 from `0xAEA700000` to `0xAFFFFF000`. `dts/fuxi.dts` adds a conservative `high_reserved` node for it.
 
+## Firmware check (uefi-fuxi @ c5793bc)
+
+`FuxiBootMemoryDxe.c` adds unclaimed DRAM to the GCD only below `ADD_BELOW SIZE_4GB`
+(`ADD_LIMIT SIZE_1GB`, `MIN_PIECE_SIZE SIZE_16MB`; all marked UNVERIFIED(fuxi)/sheng values). The
+9 GiB high row is above 4 GiB, so this path does not add it. The high row the firmware sees is what
+the previous stage already installed — the 17 port recorded 5 GiB. A 6 GiB macOS window therefore
+needs a firmware change (raise `ADD_BELOW`/add the high row) or a different previous-stage map; the
+Android hardware map alone does not give XNU the high row.
+
 ## What this changes
 
-The iPadOS 17 record and this repository said the 12 GB unit's high row was
-`0x8C0000000 + 0x140000000` (5 GiB) and that a 6 GiB macOS window had nowhere to sit. The stock
-Android device tree and `/proc/iomem` on this unit show **3 GiB + 6 GiB contiguous**; the System RAM
-line spans 9.00 GiB, and the reserved tail leaves **8.663 GiB usable hole-free**. The 5 GiB figure is
-contradicted by this measurement and needs the firmware map to explain it.
+The iPadOS 17 record's 5 GiB row is **explained** by the firmware cap, not contradicted for
+firmware-usable memory: the hardware map is 3 GiB + 6 GiB contiguous (9.00 GiB System RAM, 8.663 GiB
+usable in hardware), but the current firmware only exposes what the previous stage installed. The
+DarwinBoot hand-off page remains the authority.
 
-This does **not** yet prove a 6 GiB DarwinBoot window: Android's `/proc/iomem` is not the UEFI
-firmware memory map, and the firmware may reserve part of the high run that Android does not show.
-The next measurement is the DarwinBoot hand-off page from the boot-chain image (kernel pa, window,
-video base, EL1, PARange). Until that page reports a window, `[payload.adt] owned_memory_size` for
-macOS stays `REQUIRED`; the iPadOS 4.75 GiB window fits inside either reading.
+This does **not** prove a 6 GiB DarwinBoot window: Android's `/proc/iomem` is not the UEFI firmware
+memory map, and the firmware's `ADD_BELOW` cap is exactly why the full high row is out of reach. The
+next measurement is the DarwinBoot hand-off page from the boot-chain image (kernel pa, window, video
+base, EL1, PARange). Until that page reports a window, `[payload.adt] owned_memory_size` for macOS
+stays `REQUIRED`; the iPadOS 4.75 GiB window fits inside either reading.

@@ -23,7 +23,7 @@ Reading the levels as the record format defines them:
 | Configuration | planned | implemented | implemented |
 | Firmware and boot | **device-verified** (menu on the panel, 2026-12-07; CI run 47344215703 produced the firmware + kernel-less image) | **host-verified** (6 evidence entries) | implemented |
 | CPU and interrupts | planned | implemented | implemented |
-| Memory and DMA | **device-verified** (12 GB Android map: 8.663 GiB usable high run; firmware window pending) | implemented | implemented |
+| Memory and DMA | **device-verified** (12 GB hardware map: 9.00 GiB span / 8.663 GiB usable; uefi-fuxi `ADD_BELOW` caps the firmware view at 5 GiB) | implemented | implemented |
 | Storage and root | planned | implemented | implemented |
 | Display | planned | planned | implemented |
 | Input | planned | implemented (19 entries) | implemented |

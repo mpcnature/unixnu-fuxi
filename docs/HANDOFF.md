@@ -37,8 +37,9 @@ scripts/window-candidates.py iomem.txt --base 80000000 --expect-gib 12 --min-gib
 ```
 
 **Acceptance:** `dts/fuxi.dts` has the unit's real `/memory` (done for the 12 GB unit: an 8.663 GiB
-usable high run), and the macOS `owned_memory_size` is the window the **firmware hand-off page**
-reports, not just the Android map ([`MEMORY-FUXI.md`](MEMORY-FUXI.md)).
+hardware usable run; the current uefi-fuxi `ADD_BELOW SIZE_4GB` exposes only 5 GiB to the firmware),
+and the macOS `owned_memory_size` is the window the **firmware hand-off page** reports, not just the
+Android map ([`MEMORY-FUXI.md`](MEMORY-FUXI.md)).
 **Expected snag:** an 8 GB unit gives a much smaller high row; record which unit the map came from.
 
 ## Step 3 — make the package sources compile (host, ~2 h)
