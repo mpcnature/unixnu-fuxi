@@ -234,6 +234,11 @@ jobs:
         run: |
           test -f device/docs/G1-PROFILE/ios-27.0.1-24A446/profile.toml
           cp -R device/docs/G1-PROFILE/ios-27.0.1-24A446 unixnu/profiles/os/
+          # Storage-disabled first kernel: the owner cache/root UUIDs are REQUIRED until the AEA
+          # windows are decrypted. CONFIG_XNU_OWNER_* is off, so clearing them lets the bootstrap
+          # use its disabled defaults; the real values stay in the staged profile.
+          sed -i '' 's/^os_volume_uuid = .*/os_volume_uuid = ""/; s/^systemos_volume_uuid = .*/systemos_volume_uuid = ""/' unixnu/profiles/os/ios-27.0.1-24A446/profile.toml
+          grep -n 'volume_uuid' unixnu/profiles/os/ios-27.0.1-24A446/profile.toml
           ls -l unixnu/profiles/os/ios-27.0.1-24A446
       - name: Select the profile name
         run: |
