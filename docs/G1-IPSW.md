@@ -124,19 +124,24 @@ lzfse -decode -i kernelcache.lzfse -o kernelcache.bin
 sha256sum kernelcache.bin
 ```
 
-Still `REQUIRED` in the draft: `[kernel.prelink] slide` and `early_security_init`, and the four
-`[root]` window digests/UUIDs. `roots` carries the 31-entry iPadOS 27 list as a starting point:
-all 31 bundle identifiers occur in the decoded iPhone kernelcache, so the list is valid as
-identifiers, though the prelink closure itself is not proven. The kernelcache is a stripped
-`MH_FILESET` with no `LC_SYMTAB`, so `early_security_init` cannot be read from symbols and still
-needs disassembly of the AMFI kext.
+The same decode against the iPadOS 27.0.1 IPSW (only its 24 MB kernelcache member, read through
+HTTP Range) reproduces the reference pin `38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a`,
+which confirms both the remote reader and the hash semantics. That cross-check also fills the AMFI
+entry point: the reference `early_security_init 0xfffffe00092551ac` is `+0xe7ec` inside the AMFI
+kext's `__TEXT_EXEC` (iPad base `0xfffffe00092469c0`); the iPhone kext, same build, has the same
+segment layout with `__TEXT_EXEC` at `0xfffffe00092241e0`, giving `0xfffffe00092329cc`. Both
+filesets share the `__TEXT` base `0xfffffe0007004000`, so the prelink slide is carried as
+`-0x1000000` pending the prelink run.
 
-The scaffold also writes an `[ipsw.sha256]` table with the kernelcache member pin. The pinned
-iPadOS 27 profile does not carry that table (it pins the kernelcache only under
-`[kernel.prelink].kernelcache_sha256`), so confirm the loader accepts it before relying on it.
+Still `REQUIRED` in the draft: only the four `[root]` window digests/UUIDs. They need the
+decrypted OS/SystemOS images (the BuildManifest `Digest` is SHA-384 of the AEA member, not the
+32-byte SHA-256 of the decoded window). `roots` carries the 31-entry iPadOS 27 list as a starting
+point: all 31 bundle identifiers occur in the decoded iPhone kernelcache, so the list is valid as
+identifiers, though the prelink closure itself is not proven.
 
-The BuildManifest `Digest` for `OS` and `Cryptex1,SystemOS` is 48 bytes (SHA-384), not the 32-byte
-SHA-256 the `[root]` fields hold; those four fields still require the decrypted window images.
+`[ipsw.sha256]` is a real profile section (`docs/reference/configuration.md`): it pins the extracted
+member by file name, so the raw member hash belongs there. The `[kernel.prelink]` pin is the
+decoded slice; the two are different hashes.
 
 ## What this does not prove
 
