@@ -115,6 +115,15 @@ The kernelcache payload is a thin arm64e Mach-O (`MH_FILESET`, 78,135,296 bytes)
 not interchangeable: `docs/concepts/prelink.md` says the prelink pins the arm64 slice of the LZFSE
 payload.
 
+The decode is reproducible with the repository's extractor and the Apple open-source decoder:
+
+```sh
+python3 scripts/ipsw-payload.py --ipsw iPhone18,3_27.0.1_24A446_Restore.ipsw \
+  --member kernelcache.release.v57 --out kernelcache.lzfse
+lzfse -decode -i kernelcache.lzfse -o kernelcache.bin
+sha256sum kernelcache.bin
+```
+
 Still `REQUIRED` in the draft: `[kernel.prelink] slide` and `early_security_init`, and the four
 `[root]` window digests/UUIDs. `roots` carries the 31-entry iPadOS 27 list as a starting point,
 marked in the file as a reference to verify against the iPhone kernelcache.
