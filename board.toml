@@ -117,6 +117,11 @@ unique_chip_id = "required"
 # must stay inside one contiguous, hole-free run (docs/GAPS.md G2).
 owned_memory_size = "0x130000000"
 
+# No Apple PMGR/SEP driver in the first kernel: report a virtual platform so AMFI does not wait for
+# an ApplePMGRNub. The 17 port's PMGR bridge (sheng-pmgr=2) returns with the power driver.
+[adt.defaults.u32]
+vmm-present = 1
+
 # Userland runtime for the iPadOS 27 profile. The tool and the trust components come from the profile's
 # own fetch list (KernelCache, DeviceTree, StaticTrustCache, Cryptex1,SystemTrustCache). The 12 GB
 # unit's userdata is 462.4 GiB (3,110,976..124,331,002 at 4 KiB, evidence/2026-12-08-fuxi-storage.md);
@@ -159,6 +164,12 @@ config_fragments = ["arch:configs/common.config", "soc:configs/sm8550.config", "
 # [kernel].archives. The storage, GPU, display and keystore components return with their board work.
 [os_overrides."ios-27.0.1-24A446".components]
 include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+
+# The first iOS 27 kernel uses the ADT vmm-present route, not the 17 port's PMGR bridge; drop the
+# bridge argument. The SMP/IPI triple and the bring-up debug arguments stay.
+[os_overrides."ios-27.0.1-24A446".payload]
+kernel_args = ["-v", "serial=3", "debug=0x14e", "kt_fixed_zones=120", "sheng-smp=1",
+               "armcpu-spi-ipi=1", "armcpu-self-ipi=1"]
 
 # macOS 27.3 values. Structure and every key that is not board hardware are taken from sheng's
 # [os_overrides."macos-27.3-26C5035r"], the only working macOS 27 SM8550 board; the hardware values are
