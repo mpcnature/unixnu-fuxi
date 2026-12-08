@@ -48,7 +48,9 @@ CONFIG_XNU_NATIVE_ADRENO=y
 # the link, so their scripts also stay in [kernel] archives in board.toml.
 # 17: the touch probe archive and the force-loaded HID digitizer, both built by board scripts the 27
 # port does not have yet (G5). Left out so the link can be reached; they return with the input work.
-# CONFIG_XNU_EXTRA_LD_ARCHIVES is not set
+# Empty, not "not set": the build script appends ${XNU_EXTRA_LD_ARCHIVES:-} to the linker inputs,
+# and an unset config becomes the literal "0" there (clang++: no such file or directory: '0').
+CONFIG_XNU_EXTRA_LD_ARCHIVES=""
 
 # NOT SET on purpose, with the reason each one is missing:
 # CONFIG_XNU_SOURCE_STORAGE / CONFIG_XNU_OWNER_* : both sheng 27 configurations authorize the mounted
