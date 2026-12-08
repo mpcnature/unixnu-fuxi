@@ -108,3 +108,13 @@ output, so it needs either a macOS host or the CI job in [`CI.md`](CI.md) — wh
 The results go into `porting.toml`'s `arm64e-os` area, which stays `planned` until they exist. A pasted
 log is not evidence until it is committed with the revision that produced it; that is what
 `scripts/check-evidence.py` enforces.
+
+## The 2026-12-08 EL0 read
+
+A read-only EL0 program on the phone (Android 16 OS3.0.310.0.WMCCNXM) read the ID registers without
+trapping: `ID_AA64ISAR1_EL1 = 0x0010101101211052` (APA 2, API 5, GPI 1, GPA 2) and
+`ID_AA64ISAR2_EL1 = 0`. All four PAC fields are non-zero, matching `/proc/cpuinfo`'s `paca pacg`.
+
+This is a **hint, not check 1**: the guest's view is sanitized (`PFR0` EL2/EL3 = 0, `MMFR0` PARange =
+0 while DarwinBoot reported PARange 2), and the key-register writes and PACIA/AUTIA still need EL1.
+Evidence: [`../evidence/2026-12-08-fuxi-el0-idregs.md`](../evidence/2026-12-08-fuxi-el0-idregs.md).
