@@ -20,7 +20,7 @@ on:
       profile:
         description: OS profile to attempt
         type: choice
-        options: [ipados27, macos27]
+        options: [ipados27, macos27, ios27]
         default: ipados27
       unixnu_ref:
         description: UniXNU ref (upstream; the fuxi patches are applied on top)
@@ -216,6 +216,7 @@ jobs:
           repository: UniXNU/UniXNU
           ref: ${{ env.UNIXNU_REF }}
           path: unixnu
+          submodules: recursive
           persist-credentials: false
       - name: Apply the fuxi patches
         run: |
@@ -223,6 +224,19 @@ jobs:
           git apply ../device/patches/upstream/0001-bootimg-text-offset-and-payload-in-image.patch
           git apply ../device/patches/upstream/0002-catalog-fuxi-fts-touch.patch
           git status --short
+      - name: Install the staged iOS 27 profile
+        if: env.PROFILE == 'ios27'
+        run: |
+          test -f device/docs/G1-PROFILE/ios-27.0.1-24A446/profile.toml
+          cp -R device/docs/G1-PROFILE/ios-27.0.1-24A446 unixnu/profiles/os/
+          ls -l unixnu/profiles/os/ios-27.0.1-24A446
+      - name: Select the profile name
+        run: |
+          case "$PROFILE" in
+            macos27) echo "OS_NAME=macos-27" >> "$GITHUB_ENV" ;;
+            ios27) echo "OS_NAME=ios-27.0.1-24A446" >> "$GITHUB_ENV" ;;
+            *) echo "OS_NAME=27" >> "$GITHUB_ENV" ;;
+          esac
       - name: Checkout the fuxi firmware
         uses: actions/checkout@v4
         with:
@@ -260,9 +274,9 @@ jobs:
         working-directory: unixnu
         run: |
           set +e
-          if [ "$PROFILE" = macos27 ]; then defconfig=fuxi_macos_defconfig; os=macos-27; else defconfig=fuxi_ipados27_defconfig; os=27; fi
-          ./unixnu defconfig "$defconfig" --device "$RUNNER_TEMP/device" --os "$os"
-          ./unixnu status --device "$RUNNER_TEMP/device" --os "$os" --json > "$RUNNER_TEMP/status.json"
+          if [ "$PROFILE" = macos27 ]; then defconfig=fuxi_macos_defconfig; else defconfig=fuxi_ipados27_defconfig; fi
+          ./unixnu defconfig "$defconfig" --device "$RUNNER_TEMP/device" --os "$OS_NAME"
+          ./unixnu status --device "$RUNNER_TEMP/device" --os "$OS_NAME" --json > "$RUNNER_TEMP/status.json"
           rc=$?
           echo "status exit code: $rc"
           python3 -c "import json,sys; d=json.load(open('$RUNNER_TEMP/status.json')); print(json.dumps(d, indent=1)[:4000])" || true
@@ -273,16 +287,14 @@ jobs:
           # prepare-xnu-source.py lists Apple sources through the GitHub API; anonymous calls hit the rate limit.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if [ "$PROFILE" = macos27 ]; then os=macos-27; else os=27; fi
-          ./unixnu build kernel --device "$RUNNER_TEMP/device" --os "$os"
+          ./unixnu build kernel --device "$RUNNER_TEMP/device" --os "$OS_NAME"
       - name: Build the payload, the firmware and the boot image
         working-directory: unixnu
         run: |
-          if [ "$PROFILE" = macos27 ]; then os=macos-27; else os=27; fi
-          ./unixnu build payload --device "$RUNNER_TEMP/device" --os "$os" --uefi "$GITHUB_WORKSPACE/uefi-fuxi"
-          ./unixnu build firmware --device "$RUNNER_TEMP/device" --os "$os" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG
+          ./unixnu build payload --device "$RUNNER_TEMP/device" --os "$OS_NAME" --uefi "$GITHUB_WORKSPACE/uefi-fuxi"
+          ./unixnu build firmware --device "$RUNNER_TEMP/device" --os "$OS_NAME" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG
           mkdir -p "$RUNNER_TEMP/image"
-          ./unixnu bootimg --device "$RUNNER_TEMP/device" --os "$os" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG \
+          ./unixnu bootimg --device "$RUNNER_TEMP/device" --os "$OS_NAME" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG \
             --dtb "$GITHUB_WORKSPACE/uefi-fuxi/Platforms/Xiaomi/fuxiPkg/FdtBlob/sm8550-xiaomi-fuxi.dtb" \
             -o "$RUNNER_TEMP/image/boot.img"
           cat "$RUNNER_TEMP/image/boot.json"
