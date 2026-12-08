@@ -28,15 +28,18 @@ The stock `/memory` node has nine `(start, size)` pairs. The two high pairs are:
 | 8 | `0x980000000` | `0x180000000` (6 GiB) | `0xB00000000` |
 
 They are contiguous, and `/proc/iomem` reports the whole thing as one System RAM line
-`8c0000000-affffefff`. The tool reports:
+`8c0000000-affffefff`. The tool reports 9.00 GiB, but that is an upper bound: the line has reserved
+children at its top, starting at `0xAEA700000`. The largest **usable** hole-free run is therefore:
 
 ```
-window: 0x8C0000000 + 0x23FE00000 = 9.00 GiB
+0x8C0000000 .. 0xAEA700000 = 8.663 GiB
 ```
 
-No `/proc/device-tree/reserved-memory` node overlaps `0x8C0000000..0xB00000000`; the listed carveouts
-are in the low windows. Full evidence: [`evidence/2026-12-08-fuxi-memory.md`](../evidence/2026-12-08-fuxi-memory.md)
-and the raw map [`evidence/2026-12-08-fuxi-memory-iomem.txt`](../evidence/2026-12-08-fuxi-memory-iomem.txt).
+A 6 GiB window ends at `0xA40000000`; the iPadOS 4.75 GiB window ends at `0x9F0000000`. The DTS
+reserved-memory nodes do not overlap the high run, but the iomem reserved children do; `dts/fuxi.dts`
+adds a conservative `high_reserved` node for the 0.337 GiB tail. Full evidence:
+[`evidence/2026-12-08-fuxi-memory.md`](../evidence/2026-12-08-fuxi-memory.md) and the raw map
+[`evidence/2026-12-08-fuxi-memory-iomem.txt`](../evidence/2026-12-08-fuxi-memory-iomem.txt).
 
 ## What the 17 port recorded, and why it said 5 GiB
 
@@ -57,8 +60,9 @@ Android map. The firmware map is therefore still the authority for the DarwinBoo
 
 ## Arithmetic and decision
 
-The Android map has a 9.00 GiB hole-free run, so a 6 GiB macOS window is no longer memory-blocked **on
-that reading**. It is not yet proven for DarwinBoot: the firmware may reserve part of the run.
+The Android map has an 8.663 GiB usable hole-free run, so a 6 GiB macOS window is no longer
+memory-blocked **on that reading**. It is not yet proven for DarwinBoot: the firmware may reserve part
+of the run.
 
 | If the DarwinBoot hand-off page reports | Then |
 | --- | --- |

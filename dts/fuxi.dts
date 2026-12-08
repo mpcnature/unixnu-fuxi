@@ -7,7 +7,8 @@
 //
 // STATE: /memory is the measured map of the 12 GB unit (Android 16 OS3.0.310.0.WMCCNXM,
 // 2026-12-08), not the old 2 GiB placeholder. The 3 GiB + 6 GiB high rows are contiguous
-// (0x8C0000000..0xB00000000); the UEFI firmware map still has to confirm the DarwinBoot window
+// (0x8C0000000..0xB00000000); the top 0.337 GiB is reserved (high_reserved), leaving 8.663 GiB
+// usable. The UEFI firmware map still has to confirm the DarwinBoot window
 // (evidence/2026-12-08-fuxi-memory.md, docs/GAPS.md G2).
 /dts-v1/;
 /include/ "sm8550.dtsi"
@@ -56,8 +57,14 @@
         #address-cells = <2>;
         #size-cells = <2>;
         ranges;
-        // Measured: no stock carveout overlaps 0x8C0000000..0xB00000000. The remaining low
-        // carveouts still have to be copied from /proc/device-tree/reserved-memory (G2).
+        // Measured: the DTS reserved-memory nodes do not overlap the high run, but the iomem
+        // reserved children do. The top 0.337 GiB (0xAEA700000..0xAFFFFEFFF) is one conservative
+        // no-map node; a 6 GiB window ends at 0xA40000000. The remaining low carveouts still have
+        // to be copied from /proc/device-tree/reserved-memory (G2).
+        high_reserved: reserved@aea700000 {
+            reg = <0x0a 0xea700000 0x00 0x158ff000>;
+            no-map;
+        };
         // Official DT /reserved-memory/splash_region and the firmware's "Display Reserved" region;
         // identical on sheng. The firmware keeps the panel scanning out until the kernel takes over.
         splash_region: framebuffer@b8000000 {
