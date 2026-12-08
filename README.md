@@ -1,8 +1,7 @@
 # UniXNU-fuxi — Xiaomi 13 on the arm64e generation
 
-**当前状态（中文）**：这是一个移植工作区，不是一个可启动的成品。仓库里没有编译过任何镜像，也没有在真机上跑过。
-`board.toml` 保持 `example = true`，构建驱动会拒绝出镜像；`porting.toml` 的 17 个领域全部是 `planned`。
-11 项阻塞在 [`docs/GAPS.md`](docs/GAPS.md)（最硬的三项：G1 没有 iPhone 的 iOS 27 profile、G2 内存窗口未测、G3 fuxi 从未做过 arm64e 能力检查），
+**当前状态（中文）**：这是一个移植工作区，不是可启动成品。引导链已在 CI 构建，并在真机上用 `fastboot boot` 跑到 UniXNU 菜单（未写任何分区、镜像无内核 payload）；`firmware` 区因此是 `device-verified`，其余 16 个领域仍为 `planned`。
+`board.toml` 保持 `example = true`，构建驱动会拒绝出镜像；11 项阻塞在 [`docs/GAPS.md`](docs/GAPS.md)（G1 现在有 iPhone 17 / iOS 27.0.1 24A446 的 profile 草稿，只剩 4 个 root 窗口字段，见 [`docs/G1-IPSW.md`](docs/G1-IPSW.md)；G2 内存窗口未测；G3 fuxi 未做 arm64e 检查）。
 施工顺序在 [`docs/PORT-PLAN.md`](docs/PORT-PLAN.md)（含基带专章），上机与「不写 flash、只用 `fastboot boot`」的流程在 [`docs/RUNBOOK.md`](docs/RUNBOOK.md)。
 
 Port workspace for the Xiaomi 13 (`fuxi`, SM8550 v2, `soc_id` 519) against UniXNU's two arm64e
@@ -10,19 +9,21 @@ profiles:
 
 | Target | Profile | Product |
 | --- | --- | --- |
-| iOS 27 generation | `ipados-27.0.1-24A446` | iPad17,3 |
+| iOS 27 generation | `ipados-27.0.1-24A446` (current) / `ios-27.0.1-24A446` (draft) | iPad17,3 / iPhone18,3 |
 | macOS 27 | `macos-27.3-26C5035r` | Mac17,11 |
 
-**Status: gate 1 built, nothing booted.** The boot chain now builds on GitHub Actions: run
-[47344215703](https://github.com/mpcnature/unixnu-fuxi/actions/runs/47344215703) produced `SILICIUM_UEFI.fd`
-and a 1,929,216-byte kernel-less `boot.img` (v0 header, text offset 0, no ramdisk), recorded as the first
-`host-verified` area in `porting.toml`. No phone has run it, so the ABL, the panel and DarwinBoot remain
-unobserved. The 27 kernel job is opt-in (`run_27_build`) and still fails until GAPS G4/G5/G7 close. The
-eleven blocking items are in [`docs/GAPS.md`](docs/GAPS.md); the order of work is in
-[`docs/PORT-PLAN.md`](docs/PORT-PLAN.md); the host, build and RAM-only boot procedure is in
-[`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+**Status: the boot chain reaches the UniXNU menu on hardware; no kernel payload has run.** CI run
+[47344215703](https://github.com/mpcnature/unixnu-fuxi/actions/runs/47344215703) built `SILICIUM_UEFI.fd`
+and a 1,929,216-byte kernel-less `boot.img` (v0 header, text offset 0, no ramdisk); the 2026-12-07
+device run loaded that image with `fastboot boot` and drew the menu on the panel, with nothing written
+to any partition. The `firmware` area is `device-verified`; the other 16 areas are `planned`. The 27
+kernel job is opt-in (`run_27_build`) and still fails until GAPS G4/G5/G7 close. G1 now has an iPhone 17
+(`iPhone18,3`) iOS 27.0.1 `24A446` profile draft with only the four root-window fields left `REQUIRED`
+([`docs/G1-IPSW.md`](docs/G1-IPSW.md)). The eleven blocking items are in [`docs/GAPS.md`](docs/GAPS.md);
+the order of work is in [`docs/PORT-PLAN.md`](docs/PORT-PLAN.md); the host, build and RAM-only boot
+procedure is in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 
-Read this first if you expected a working port: nothing in this repository has been run. The state of
+Read this first if you expected a working port: nothing beyond the boot chain has run. The state of
 the art for this phone is an iPadOS 17 image that reaches `bsd_init` and the root-device wait, and for
 this SoC an iPadOS 27 / macOS 27 port that works on the Xiaomi Pad 6S Pro (`sheng`). Those two results
 belong to two different boards and this repository does not inherit either.
@@ -66,7 +67,7 @@ configs/                 fuxi_ipados27_defconfig, fuxi_macos_defconfig
 dts/fuxi.dts             board tree (memory node still a placeholder - G2)
 patches/xnu-12377/       board patch series (empty; the two 17-era patches must be ported - G3, G5)
 patches/upstream/        the two upstream patches the port needs, apply-checked (see its README)
-porting.toml             the record: 17 areas, all planned, with inputs and next actions
+porting.toml             the record: 17 areas, firmware device-verified, the rest planned, with inputs and next actions
 proprietary-files.txt    firmware inputs still to extract (GPU, WiFi, BT, ADSP, modem)
 package/                 28 board sources for the source-storage recipe, imported byte-for-byte
                          from UniXNU-sheng @ c8f92b2 with SHA-256 pins (see package/PROVENANCE.md)
@@ -83,6 +84,9 @@ scripts/audit-references.py        resolves board.toml's arch:/soc:/os:/device: 
 scripts/build-boot-chain.py        builds firmware + boot image with no kernel (docs/BOOT-CHAIN.md)
 scripts/collect-device-facts.sh    read-only adb/fastboot fact collection (docs/P1-ARM64E.md)
 scripts/new-os-profile.py          scaffolds a profiles/os entry from an IPSW (the iOS 27 route)
+scripts/ipsw-payload.py            extracts the IM4P OCTET STRING from an IPSW member
+scripts/preflight-build.py         checks a host before the first build (docs/BOOT-CHAIN.md)
+scripts/publish-and-run.py         creates the GitHub repository and dispatches the first build
 .github/workflows/build.yml        builds on GitHub's macOS runners (see docs/CI.md)
 ```
 
@@ -117,7 +121,3 @@ order and the recovery table.
 - `UniXNU/UniXNU` @ `8542980`: profiles, catalog, prelink and packaging behaviour.
 
 Licence: BSD-2-Clause-Patent, as the device repositories it derives from.
-
-scripts/preflight-build.py        checks a host before the first build (docs/BOOT-CHAIN.md)
-
-scripts/publish-and-run.py         creates the GitHub repository and dispatches the first build

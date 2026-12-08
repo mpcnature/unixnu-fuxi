@@ -1,7 +1,8 @@
 # Status: what is proven, where
 
-Three records, three different claims. None of them is this repository's claim: this one has not built
-an image or booted a phone, so every area here is `planned`.
+Three records, three different claims. This repository's own claim is narrow: the boot chain was built
+in CI and ran on the phone to the UniXNU menu, so `firmware` is `device-verified`; every other area is
+still `planned`. No kernel payload has run.
 
 Reading the levels as the record format defines them:
 
@@ -19,7 +20,7 @@ Reading the levels as the record format defines them:
 | Area | This repository (fuxi, 27) | `OddlyLabs/unixnu-fuxi` @ `78f30b6` (fuxi, iPadOS 17) | `UniXNU-sheng` @ `c8f92b2` (sheng, iPadOS 27 / macOS 27) |
 | --- | --- | --- | --- |
 | Configuration | planned | implemented | implemented |
-| Firmware and boot | **host-verified** (CI run 47344215703: firmware + kernel-less boot image) | **host-verified** (6 evidence entries) | implemented |
+| Firmware and boot | **device-verified** (menu on the panel, 2026-12-07; CI run 47344215703 produced the firmware + kernel-less image) | **host-verified** (6 evidence entries) | implemented |
 | CPU and interrupts | planned | implemented | implemented |
 | Memory and DMA | planned | implemented | implemented |
 | Storage and root | planned | implemented | implemented |
@@ -40,9 +41,10 @@ Reading the levels as the record format defines them:
 
 ## What that table actually says
 
-- **The only device-verified fuxi facts are about the boot chain, input and packaging on the arm64
-  generation.** That is where the ABL quirks, the DarwinBoot window, the touch chip id and the SMP/IPI
-  argument set come from. They are real and they are for this phone model.
+- **The device-verified fuxi facts are the boot chain (this repository's 2026-12-07 menu run and the
+  17-generation port), input and packaging on the arm64 generation.** That is where the ABL quirks,
+  the DarwinBoot window, the touch chip id and the SMP/IPI argument set come from. They are real and
+  they are for this phone model.
 - **The only device-verified sheng facts are keyboard, Bluetooth and USB.** Storage, display, GPU,
   network, audio and power are `implemented` on the macOS board, not device-verified.
 - **arm64e is not closed anywhere.** sheng's own `arm64e-os` area is `planned`, and `docs/porting/arm64e`
@@ -60,7 +62,8 @@ One line per area, in the order of [`GAPS.md`](GAPS.md): arm64e checks on the de
 log (moves an area to `host-verified`), then `fastboot boot` with a captured result (moves it to
 `device-verified`).
 
-The host build can now run on GitHub's macOS runners ([`CI.md`](CI.md)) instead of a local Mac. That
-changes where the `host-verified` step happens, not whether it has happened: the workflow is unrun, and
-a green `build` job would say only that the image was produced — the `device` column still needs the
+The host build runs on GitHub's macOS runners ([`CI.md`](CI.md)) instead of a local Mac. Run
+47344215703's `boot-chain` job produced the firmware and the kernel-less image, and the 2026-12-07
+device run reached the UniXNU menu. That moves `firmware` to `device-verified`; a green `build` job for
+the 27 kernel would still say only that the image was produced — the `device` column still needs the
 phone.

@@ -18,7 +18,10 @@ inherits a corrected sentence without knowing why it changed.
 
 ## What never changed
 
-- Every area of `porting.toml` is `planned`. No host build, no device run, no image, no log.
+- The guard and the measurement rules held: `board.toml` keeps `example = true`, nothing is flashed,
+  and unknown values stay `REQUIRED`. What moved is in the evidence record: `firmware` is
+  `device-verified` after the 2026-12-07 menu run, and `configuration` now records the iPhone 17
+  `ios-27.0.1-24A446` profile draft. The other 16 areas remain `planned`.
 - `board.toml` keeps `example = true`, so the build driver refuses to produce an image.
 - Nothing in this repository flashes anything; the only device step is `fastboot boot`.
 - No fuxi register value, partition geometry or GPU OPP number is invented. Where a number is unknown the

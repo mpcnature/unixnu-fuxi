@@ -157,4 +157,4 @@ the modem.
 
 `porting.toml` moves an area off `planned` only with the evidence the record format requires: a host
 command with a full source revision and a log, or a device command with the image identity. Until then
-the area stays `planned`, which is what every area says today.
+the area stays `planned`; only `firmware` is `device-verified` today (the 2026-12-07 menu run).
