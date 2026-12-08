@@ -28,6 +28,21 @@ never the IPSW.
 | `[adt.chosen.*]` | copied from the reference profile | verify against the DeviceTree |
 | `[kernel.prelink] roots` | 31 iPadOS 27 bundle ids | all 31 occur in the decoded iPhone kernelcache; the prelink closure is not proven |
 
+## Resolution check (2026-12-08)
+
+With the pinned UniXNU snapshot and the pinned SM8550 common source, this resolves:
+
+```sh
+python3 unixnu status --json --os ios-27.0.1-24A446 -D ~/unixnu-fuxi \
+  --local-module soc:sm8550=<UniXNU-sm8550-common-2dc650c>
+```
+
+It exits 0 and merges the profile values above. The board carries
+`[os_overrides."ios-27.0.1-24A446".kernel]` so the kernel uses `os:configs/ios.config` instead of the
+base `os:configs/ipados.config`. The status work list is the unfetched source modules (`ShengUfs`,
+`xnu`, `edk2`, `libdispatch`, `libplatform`, `libpthread`, `AvailabilityVersions`, `IOStorageFamily`,
+`corecrypto-2023`), not a profile error.
+
 ## Still REQUIRED
 
 `[root]` only:

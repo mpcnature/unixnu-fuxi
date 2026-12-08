@@ -134,6 +134,12 @@ segment layout with `__TEXT_EXEC` at `0xfffffe00092241e0`, giving `0xfffffe00092
 filesets share the `__TEXT` base `0xfffffe0007004000`, so the prelink slide is carried as
 `-0x1000000` pending the prelink run.
 
+The profile resolves in the pinned UniXNU snapshot: `python3 unixnu status --json --os
+ios-27.0.1-24A446` exits 0 with the prelink pin, slide and AMFI values above. `board.toml` now
+carries `[os_overrides."ios-27.0.1-24A446".kernel]` so the kernel uses `os:configs/ios.config`; the
+status work list is the unfetched source modules (`xnu`, `edk2`, `ShengUfs`, `libdispatch`, …), not a
+profile error.
+
 Still `REQUIRED` in the draft: only the four `[root]` window digests/UUIDs. They need the
 decrypted OS/SystemOS images (the BuildManifest `Digest` is SHA-384 of the AEA member, not the
 32-byte SHA-256 of the decoded window). The `SystemVolume` and `Cryptex1,SystemVolume` `.root_hash`
