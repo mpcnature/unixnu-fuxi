@@ -189,8 +189,10 @@ confirm_args = ["data-reset=1"]
 [os_overrides."macos-27.3-26C5035r".payload.adt]
 # T6050, the chip of Mac17,11 (the macOS 27.3 profile's product).
 chip_id = "6050"
-# REQUIRED: fuxi's macOS window is not measured. sheng's 6 GiB cannot be copied: the largest hole-free
-# run in fuxi's measured high rows is 5.00 GiB (docs/MEMORY-FUXI.md), so 6 GiB has nowhere to sit.
+# REQUIRED: the DarwinBoot hand-off page has not reported the firmware window. The unit's Android map
+# shows a 9.00 GiB hole-free run at 0x8C0000000 (0x8C0000000+0xC0000000 + 0x980000000+0x180000000),
+# so 6 GiB is plausible; the old 5 GiB firmware row is contradicted, not confirmed
+# (docs/MEMORY-FUXI.md, evidence/2026-12-08-fuxi-memory.md).
 owned_memory_size = "REQUIRED"
 owned_memory_excluded_ranges = 64
 loader_inputs = true

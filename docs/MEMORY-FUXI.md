@@ -5,85 +5,79 @@ additionally lists holes and firmware reservations (`owned_memory_excluded_range
 `owned_memory_outside_ranges`, `owned_memory_outside_reserved`), but the window itself has to sit inside
 a run of RAM with no gap in it.
 
-This page works out what the measured fuxi rows allow, with a tool that repeats the arithmetic:
+This page records the measured map and the window arithmetic, with a tool that repeats the arithmetic:
 [`scripts/window-candidates.py`](../scripts/window-candidates.py).
 
-## What is measured, and by whom
+## The 2026-12-08 measurement (this 12 GB unit)
 
-The fuxi iPadOS 17 port recorded two high DRAM rows after narrowing the firmware map for a 12 GB unit:
+Measured on the phone itself (fuxi / 2211133G, Android 16 OS3.0.310.0.WMCCNXM, kernel
+5.15.194-android13) with root; read-only:
+
+```sh
+su -c 'cat /proc/iomem'
+su -c 'od -An -tx1 /proc/device-tree/memory/reg'
+scripts/window-candidates.py evidence/2026-12-08-fuxi-memory-iomem.txt \
+  --base 80000000 --expect-gib 12 --min-gib 4
+```
+
+The stock `/memory` node has nine `(start, size)` pairs. The two high pairs are:
+
+| Row | Start | Size | Ends |
+| --- | --- | --- | --- |
+| 7 | `0x8C0000000` | `0xC0000000` (3 GiB) | `0x980000000` |
+| 8 | `0x980000000` | `0x180000000` (6 GiB) | `0xB00000000` |
+
+They are contiguous, and `/proc/iomem` reports the whole thing as one System RAM line
+`8c0000000-affffefff`. The tool reports:
+
+```
+window: 0x8C0000000 + 0x23FE00000 = 9.00 GiB
+```
+
+No `/proc/device-tree/reserved-memory` node overlaps `0x8C0000000..0xB00000000`; the listed carveouts
+are in the low windows. Full evidence: [`evidence/2026-12-08-fuxi-memory.md`](../evidence/2026-12-08-fuxi-memory.md)
+and the raw map [`evidence/2026-12-08-fuxi-memory-iomem.txt`](../evidence/2026-12-08-fuxi-memory-iomem.txt).
+
+## What the 17 port recorded, and why it said 5 GiB
+
+The fuxi iPadOS 17 port recorded these high rows after narrowing the **firmware** map:
 
 | Unit | Row | Size |
 | --- | --- | --- |
 | 8 GB | `0x880000000` + `0x39D00000` | 0.90 GiB |
 | 12 GB | `0x8C0000000` + `0x140000000` | 5.00 GiB |
 
-It also recorded that nothing from `0x8B9D00000` to `0x8C0000000` is listed as RAM, **not even the
-28 MiB that is RAM on both units**, because that range borders holes that move with the DDR size. That
-sentence is the reason the two rows cannot simply be merged: the firmware map's gaps are what DarwinBoot
-has to respect.
+It also recorded that `0x8B9D00000..0x8C0000000` is not listed as RAM even though 28 MiB of it is RAM
+on both units, because that range borders holes that move with the DDR size.
 
-## The arithmetic
+The 5 GiB row is **contradicted** by the stock device tree and `/proc/iomem` on this 12 GB unit, which
+show 3 GiB + 6 GiB contiguous. The difference is most likely a firmware reservation (or a different
+unit/boot state) that Android does not show as a hole: the 17 port read the UEFI firmware map, not the
+Android map. The firmware map is therefore still the authority for the DarwinBoot window.
 
-```sh
-scripts/window-candidates.py --demo
-# interval 0: 0x880000000..0x8B9D00000 (0.90 GiB)  8 GB unit, high row
-# interval 1: 0x8C0000000..0xA00000000 (5.00 GiB)  12 GB unit, high row
-# window: 0x8C0000000 + 0x140000000 = 5.00 GiB
-```
+## Arithmetic and decision
 
-So, from the rows measured so far:
+The Android map has a 9.00 GiB hole-free run, so a 6 GiB macOS window is no longer memory-blocked **on
+that reading**. It is not yet proven for DarwinBoot: the firmware may reserve part of the run.
 
-| Target | Needs | Fits in the measured rows? |
-| --- | --- | --- |
-| fuxi iPadOS window, as shipped by the 17 port | `0x130000000` = 4.75 GiB | **yes** (inside the 5.00 GiB row) |
-| sheng's macOS window | `0x180000000` = 6.00 GiB | **no** — `--min-gib 6` reports no window |
-
-That is the finding G2 needed: **copying sheng's `0x180000000` into a fuxi macOS override is guaranteed
-to fail**, because the largest hole-free run in the measured high region is 5.00 GiB. The 6 GiB figure is
-sheng's, for sheng's map.
-
-## What this does not prove
-
-The demo covers only the two high rows; the low RAM rows (`0x80000000` upward) are missing, and a window
-could in principle be placed lower or span a run the high-row measurements do not cover. The tool's
-output is therefore a lower bound, not a verdict on the phone. The verdict comes from the unit's own map:
-
-```sh
-adb shell su -c 'cat /proc/iomem'        # or the same from a root shell on Android
-scripts/window-candidates.py iomem.txt --base 80000000 --expect-gib 12 --min-gib 4
-```
-
-`--expect-gib` compares the parsed RAM total with the installed RAM and warns beyond 20% — a map that
-belongs to another variant, or one where the `reserved` lines were accidentally included, is caught
-before its numbers are believed. The tool has no other knowledge of the hardware: it is a calculator
-over the map it is given.
-
-Also worth capturing once, because the firmware and the OS must agree:
-
-- the stock DTS `/memory` and `/reserved-memory` nodes for the exact variant (8 GB and 12 GB units have
-  different rows, and the 12 GB unit is the one the fuxi record used);
-- `uefi-fuxi`'s `fuxiPkg` memory map (the same rows the firmware publishes), which is what DarwinBoot
-  actually sees;
-- the ADT DarwinBoot produced on the last successful boot (`/chosen/memory-map`), which is what XNU
-  actually got.
-
-## Decision table
-
-| If the captured map shows | Then |
+| If the DarwinBoot hand-off page reports | Then |
 | --- | --- |
-| a hole-free run ≥ 6.00 GiB above `0x80000000` | set the macOS `owned_memory_size` to that run and keep sheng's hole lists as the starting point |
-| a maximum run between 4.75 and 6.00 GiB | write the run's size into the macOS override and treat "does macOS 27 boot in 5 GiB" as an experiment, not an assumption; record the answer |
-| no run above 4.75 GiB | macOS on this phone model is storage/window-blocked at the memory layer; record it as a limit with the map attached and stop spending time on the desktop |
+| a run ≥ 6.00 GiB | set the macOS `owned_memory_size` to 6 GiB (`0x180000000`) or the run's size, and keep sheng's hole lists as the starting point |
+| a run between 4.75 and 6.00 GiB | write that size into the macOS override and treat "does macOS 27 boot in <6 GiB" as an experiment, not an assumption |
+| no run above 4.75 GiB | macOS is memory-blocked at the firmware layer; record the map and stop spending time on the desktop |
 
-## Why the iPadOS side is not in question
+## What is still missing
 
-The 17 port's 4.75 GiB window is inside the measured 5.00 GiB row and was used on hardware. The iPadOS
-27 profile does not ask for more. Changing it is not required for the iOS-27-generation target and would
-invalidate the only measured value this board has.
+- the `uefi-fuxi` `fuxiPkg` memory map and the **DarwinBoot hand-off page** (kernel pa, window, video
+  base, EL1, PARange), which is what the firmware actually publishes;
+- the ADT `/chosen/memory-map` from that boot;
+- the 8 GB unit's map (this measurement is the 12 GB unit);
+- the remaining low `/reserved-memory` carveouts in `dts/fuxi.dts`; the high run has none.
 
 ## Where the number goes
 
-- `[payload.adt] owned_memory_size` — the iPadOS window, currently `0x130000000` (measured, keep).
-- `[os_overrides."macos-27.3-26C5035r".payload.adt] owned_memory_size` — currently `REQUIRED`, and it
-  stays `REQUIRED` until the map above exists. It is not sheng's 6 GiB, precisely because 6 GiB cannot
-  fit inside the only measured hole-free row.
+- `[payload.adt] owned_memory_size` — the iPadOS window, currently `0x130000000` (4.75 GiB, measured on
+  the 17 port and inside either reading); keep it.
+- `[os_overrides."macos-27.3-26C5035r".payload.adt] owned_memory_size` — still `REQUIRED` until the
+  DarwinBoot hand-off page reports the firmware window. The Android map makes 6 GiB plausible, but the
+  firmware map is what XNU receives.
