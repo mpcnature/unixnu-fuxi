@@ -97,21 +97,27 @@ curl -fsSL -o ipsw/reference-ipados-27.0.1-24A446/profile.toml \
 | DeviceClass | `v57ap` |
 | KernelCache | `kernelcache.release.v57` |
 | KernelCache raw member SHA-256 | `594bb83a240f165b2f7494e442287c4957ac60b45034588cbffaf8bc7b88ae8f` |
+| KernelCache payload | thin arm64e `MH_FILESET`, 78,135,296 bytes |
+| KernelCache payload SHA-256 | `349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3` |
 | DeviceTree | `Firmware/all_flash/DeviceTree.v57ap.im4p` |
+| DeviceTree identity | `target-type V57`, `target-sub-type V57AP`, `compatible V57AP`, `model iPhone18,3` |
 | Fetch members | KernelCache, DeviceTree, StaticTrustCache, Cryptex1,SystemTrustCache, Cryptex1,AppTrustCache, OS |
 
 The scaffold wrote a draft under `~/ipsw/ios-27.0.1-24A446/` (not committed; the profile belongs
-in UniXNU): `profile.toml`, `configs/ios.config` and `patches/xnu/series`. The ADT strings were
-derived from `DeviceClass v57ap` with the reference convention (`j820ap -> J820/J820AP`), because
-the DeviceTree is a DER IM4P with an LZFSE (`bvx2`) payload and a local decoder could not be fetched
-while the network was resetting TLS. Treat `V57`/`V57AP` as a draft until the DeviceTree is read.
+in UniXNU): `profile.toml`, `configs/ios.config` and `patches/xnu/series`. The DeviceTree and the
+kernelcache were decoded locally with the Apple open-source decoder from `github.com/lzfse/lzfse`;
+both IM4P payloads are LZFSE (`bvx2`). The DeviceTree gives `target-type V57`, `target-sub-type
+V57AP`, `compatible V57AP`, `model iPhone18,3`.
 
-Still `REQUIRED` in the draft: `[kernel.prelink] kernelcache_sha256`, `slide` and
-`early_security_init`, and the four `[root]` window digests/UUIDs. The kernelcache pin is separate
-from the raw member hash: `docs/concepts/prelink.md` says the prelink pins the arm64 slice of the
-LZFSE payload, which is not the `IM4P` member in `[ipsw.sha256]`. `roots` carries the 31-entry
-iPadOS 27 list as a starting point, marked in the file as a reference to verify against the iPhone
-kernelcache.
+The kernelcache payload is a thin arm64e Mach-O (`MH_FILESET`, 78,135,296 bytes) whose SHA-256 is
+`349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3`. That fills
+`[kernel.prelink].kernelcache_sha256`; the raw IM4P member hash stays in `[ipsw.sha256]`. They are
+not interchangeable: `docs/concepts/prelink.md` says the prelink pins the arm64 slice of the LZFSE
+payload.
+
+Still `REQUIRED` in the draft: `[kernel.prelink] slide` and `early_security_init`, and the four
+`[root]` window digests/UUIDs. `roots` carries the 31-entry iPadOS 27 list as a starting point,
+marked in the file as a reference to verify against the iPhone kernelcache.
 
 The scaffold also writes an `[ipsw.sha256]` table with the kernelcache member pin. The pinned
 iPadOS 27 profile does not carry that table (it pins the kernelcache only under
