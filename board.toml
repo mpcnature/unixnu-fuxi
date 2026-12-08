@@ -155,6 +155,11 @@ unixnu = "../UniXNU"
 [os_overrides."ios-27.0.1-24A446".kernel]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8550.config", "os:configs/ios.config"]
 
+# The first iOS 27 kernel to bsd_init: only the components whose archives survive in the trimmed
+# [kernel].archives. The storage, GPU, display and keystore components return with their board work.
+[os_overrides."ios-27.0.1-24A446".components]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+
 # macOS 27.3 values. Structure and every key that is not board hardware are taken from sheng's
 # [os_overrides."macos-27.3-26C5035r"], the only working macOS 27 SM8550 board; the hardware values are
 # fuxi's. Where a value could not be measured on fuxi it says REQUIRED and the build must not use it.
