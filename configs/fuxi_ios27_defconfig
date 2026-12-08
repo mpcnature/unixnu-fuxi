@@ -19,7 +19,9 @@ CONFIG_XNU_SOURCE_CORECRYPTO14=y
 CONFIG_XNU_SOURCE_PTHREAD=y
 CONFIG_XNU_ARM_DT_PLATFORM=y
 CONFIG_XNU_ARMCPU=y
-CONFIG_XNU_ARMVIRT_PLATFORM=n
+# ArmCpu::start references arm64_platform_sleep_hook; the ARM virt platform expert provides it and
+# the sheng 27 recipe links it. The iPadOS 17 recipe left it off with the older ArmCpu.
+CONFIG_XNU_ARMVIRT_PLATFORM=y
 
 # 17: without it PE_create_console maps PLATFORM_PANIC_LOG_PADDR 0x3c0fc000 (RAM on a Raspberry Pi 3),
 # reads it and zeroes 16 KiB there; on SM8550 nothing covers that address. Kept for 27.

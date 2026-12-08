@@ -50,7 +50,7 @@ patch_series = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:p
 # AppleKeyStoreState return when their bindings are checked against the 27 kernelcache. Each one was in the
 # list until CI run 47830148892 showed the link stops at RamBlock first.
 archives = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform",
-            "component:ArmCpu", "build-libpthread-kernel.py"]
+            "component:ArmCpu", "component:ArmVirtPlatform", "build-libpthread-kernel.py"]
 
 [device_tree]
 source = "device:dts/fuxi.dts"
@@ -165,7 +165,7 @@ config_fragments = ["arch:configs/common.config", "soc:configs/sm8550.config", "
 # The first iOS 27 kernel to bsd_init: only the components whose archives survive in the trimmed
 # [kernel].archives. The storage, GPU, display and keystore components return with their board work.
 [os_overrides."ios-27.0.1-24A446".components]
-include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+include = ["ArmDTPlatform", "ArmCpu", "ArmVirtPlatform", "XnuPrelink", "DarwinBoot"]
 
 # The first iOS 27 kernel uses the ADT vmm-present route, not the 17 port's PMGR bridge; drop the
 # bridge argument. The SMP/IPI triple and the bring-up debug arguments stay.
