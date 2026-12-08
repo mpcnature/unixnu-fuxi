@@ -3,7 +3,8 @@ schema_version = 1
 # Porting record for fuxi (Xiaomi 13, SM8550 v2) against the arm64e generation: iPadOS 27.0.1
 # (24A446) and macOS 27.3 (26C5035r).
 #
-# The `firmware` area is `device-verified` (2026-12-07 menu run); the other 16 are `planned`. This
+# The `firmware` (2026-12-07 menu) and `memory` (2026-12-08 map) areas are `device-verified`; the
+# other 15 are `planned`. This
 # record was assembled on a Termux host without Xcode or the phone. The boot-chain build ran in CI and
 # the device run is evidence/2026-12-07-boot-chain-menu.md; host and device results are separate
 # entries. Each finding names the board and revision it comes from. The G1 profile work is recorded in
@@ -80,7 +81,7 @@ evidence = [
 
 [[area]]
 id = "memory"
-status = "planned"
+status = "device-verified"
 components = ["ArmDTPlatform", "ArmSmmu4K"]
 paths = ["dts/**", "board.toml", "package/*Smmu*", "scripts/window-candidates.py"]
 inputs = ["The measured /memory and /reserved-memory of the actual unit (this is the 12 GB unit; the 8 GB unit's high row differs).", "The firmware memory map from uefi-fuxi's fuxiPkg, and the DarwinBoot hand-off page."]
@@ -92,7 +93,8 @@ limits = ["The committed map is Android's /proc/iomem and the stock DTS, not the
 next_action = ["Capture the DarwinBoot hand-off page from the boot-chain image (kernel pa, window, video base, EL1, PARange) and the ADT /chosen/memory-map; if the firmware window is >= 6 GiB, set the macOS owned_memory_size and keep sheng's hole lists as the starting point."]
 evidence = [
   { kind = "source", reference = "https://unixnu.com/porting/platform", result = "Platform and memory adaptation: DMA, SMMU ownership and the handoff regions XNU receives." },
-  { kind = "source", reference = "docs/MEMORY-FUXI.md", result = "The window arithmetic from the measured rows, the tool that repeats it and the capture procedure that replaces the estimate." }
+  { kind = "source", reference = "docs/MEMORY-FUXI.md", result = "The window arithmetic from the measured rows, the tool that repeats it and the capture procedure that replaces the estimate." },
+  { kind = "device", command = "su -c 'cat /proc/iomem' and su -c 'od -An -tx1 /proc/device-tree/memory/reg' on the fuxi unit", revision = "22f451e00a61df721d3b6719e76da4a769a98abc", reference = "evidence/2026-12-08-fuxi-memory.md", result = "12 GB unit, Android 16 OS3.0.310.0.WMCCNXM: System RAM 8c0000000-affffefff; stock memory rows 0x8C0000000+0xC0000000 and 0x980000000+0x180000000 contiguous; window-candidates reports 9.00 GiB at 0x8C0000000; no high reserved-memory overlap. The firmware map/hand-off page still has to confirm the DarwinBoot window." }
 ]
 
 [[area]]

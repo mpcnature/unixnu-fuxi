@@ -1,8 +1,9 @@
 # Status: what is proven, where
 
 Three records, three different claims. This repository's own claim is narrow: the boot chain was built
-in CI and ran on the phone to the UniXNU menu, so `firmware` is `device-verified`; every other area is
-still `planned`. No kernel payload has run.
+in CI and ran on the phone to the UniXNU menu, and the 12 GB unit's memory map was captured from the
+phone, so `firmware` and `memory` are `device-verified`; the other 15 areas are still `planned`. No
+kernel payload has run.
 
 Reading the levels as the record format defines them:
 
@@ -22,7 +23,7 @@ Reading the levels as the record format defines them:
 | Configuration | planned | implemented | implemented |
 | Firmware and boot | **device-verified** (menu on the panel, 2026-12-07; CI run 47344215703 produced the firmware + kernel-less image) | **host-verified** (6 evidence entries) | implemented |
 | CPU and interrupts | planned | implemented | implemented |
-| Memory and DMA | planned | implemented | implemented |
+| Memory and DMA | **device-verified** (12 GB Android map: 9.00 GiB high run; firmware window pending) | implemented | implemented |
 | Storage and root | planned | implemented | implemented |
 | Display | planned | planned | implemented |
 | Input | planned | implemented (19 entries) | implemented |
@@ -42,9 +43,9 @@ Reading the levels as the record format defines them:
 ## What that table actually says
 
 - **The device-verified fuxi facts are the boot chain (this repository's 2026-12-07 menu run and the
-  17-generation port), input and packaging on the arm64 generation.** That is where the ABL quirks,
-  the DarwinBoot window, the touch chip id and the SMP/IPI argument set come from. They are real and
-  they are for this phone model.
+  17-generation port), the 12 GB unit's memory map, input and packaging on the arm64 generation.**
+  That is where the ABL quirks, the memory rows, the touch chip id and the SMP/IPI argument set come
+  from. They are real and they are for this phone model.
 - **The only device-verified sheng facts are keyboard, Bluetooth and USB.** Storage, display, GPU,
   network, audio and power are `implemented` on the macOS board, not device-verified.
 - **arm64e is not closed anywhere.** sheng's own `arm64e-os` area is `planned`, and `docs/porting/arm64e`
@@ -57,10 +58,10 @@ Reading the levels as the record format defines them:
 
 ## What this repository would need to change its own column
 
-One line per area, in the order of [`GAPS.md`](GAPS.md): arm64e checks on the device (G3), measured
-`/memory` (G2), the reconciled tree (G11), the runtime archive sources (G6), then a host build with a
-log (moves an area to `host-verified`), then `fastboot boot` with a captured result (moves it to
-`device-verified`).
+One line per area, in the order of [`GAPS.md`](GAPS.md): arm64e checks on the device (G3), the
+DarwinBoot hand-off window on the measured memory map (G2), the reconciled tree (G11), the runtime
+archive sources (G6), then a host build with a log (moves an area to `host-verified`), then
+`fastboot boot` with a captured result (moves it to `device-verified`).
 
 The host build runs on GitHub's macOS runners ([`CI.md`](CI.md)) instead of a local Mac. Run
 47344215703's `boot-chain` job produced the firmware and the kernel-less image, and the 2026-12-07

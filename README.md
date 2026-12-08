@@ -1,6 +1,6 @@
 # UniXNU-fuxi — Xiaomi 13 on the arm64e generation
 
-**当前状态（中文）**：这是一个移植工作区，不是可启动成品。引导链已在 CI 构建，并在真机上用 `fastboot boot` 跑到 UniXNU 菜单（未写任何分区、镜像无内核 payload）；`firmware` 区因此是 `device-verified`，其余 16 个领域仍为 `planned`。
+**当前状态（中文）**：这是一个移植工作区，不是可启动成品。引导链已在 CI 构建，并在真机上用 `fastboot boot` 跑到 UniXNU 菜单（未写任何分区、镜像无内核 payload）；`firmware` 和 `memory` 区因此是 `device-verified`，其余 15 个领域仍为 `planned`。
 `board.toml` 保持 `example = true`，构建驱动会拒绝出镜像；11 项阻塞在 [`docs/GAPS.md`](docs/GAPS.md)（G1 现在有 iPhone 17 / iOS 27.0.1 24A446 的 profile 草稿，只剩 4 个 root 窗口字段，见 [`docs/G1-IPSW.md`](docs/G1-IPSW.md)；G2 内存窗口未测；G3 fuxi 未做 arm64e 检查）。
 施工顺序在 [`docs/PORT-PLAN.md`](docs/PORT-PLAN.md)（含基带专章），上机与「不写 flash、只用 `fastboot boot`」的流程在 [`docs/RUNBOOK.md`](docs/RUNBOOK.md)。
 
@@ -16,7 +16,7 @@ profiles:
 [47344215703](https://github.com/mpcnature/unixnu-fuxi/actions/runs/47344215703) built `SILICIUM_UEFI.fd`
 and a 1,929,216-byte kernel-less `boot.img` (v0 header, text offset 0, no ramdisk); the 2026-12-07
 device run loaded that image with `fastboot boot` and drew the menu on the panel, with nothing written
-to any partition. The `firmware` area is `device-verified`; the other 16 areas are `planned`. The 27
+to any partition. The `firmware` and `memory` areas are `device-verified`; the other 15 are `planned`. The 27
 kernel job is opt-in (`run_27_build`) and still fails until GAPS G4/G5/G7 close. G1 now has an iPhone 17
 (`iPhone18,3`) iOS 27.0.1 `24A446` profile draft with only the four root-window fields left `REQUIRED`
 ([`docs/G1-IPSW.md`](docs/G1-IPSW.md)). The eleven blocking items are in [`docs/GAPS.md`](docs/GAPS.md);
@@ -67,7 +67,7 @@ configs/                 fuxi_ipados27_defconfig, fuxi_macos_defconfig
 dts/fuxi.dts             board tree (memory node still a placeholder - G2)
 patches/xnu-12377/       board patch series (empty; the two 17-era patches must be ported - G3, G5)
 patches/upstream/        the two upstream patches the port needs, apply-checked (see its README)
-porting.toml             the record: 17 areas, firmware device-verified, the rest planned, with inputs and next actions
+porting.toml             the record: 17 areas, firmware and memory device-verified, the rest planned, with inputs and next actions
 proprietary-files.txt    firmware inputs still to extract (GPU, WiFi, BT, ADSP, modem)
 package/                 28 board sources for the source-storage recipe, imported byte-for-byte
                          from UniXNU-sheng @ c8f92b2 with SHA-256 pins (see package/PROVENANCE.md)

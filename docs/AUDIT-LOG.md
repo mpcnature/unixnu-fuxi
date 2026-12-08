@@ -22,7 +22,8 @@ inherits a corrected sentence without knowing why it changed.
 - The guard and the measurement rules held: `board.toml` keeps `example = true`, nothing is flashed,
   and unknown values stay `REQUIRED`. What moved is in the evidence record: `firmware` is
   `device-verified` after the 2026-12-07 menu run, and `configuration` now records the iPhone 17
-  `ios-27.0.1-24A446` profile draft. The other 16 areas remain `planned`.
+  `ios-27.0.1-24A446` profile draft, and `memory` is `device-verified` from the 2026-12-08 map. The
+  other 15 areas remain `planned`.
 - `board.toml` keeps `example = true`, so the build driver refuses to produce an image.
 - Nothing in this repository flashes anything; the only device step is `fastboot boot`.
 - No fuxi register value, partition geometry or GPU OPP number is invented. Where a number is unknown the
@@ -30,7 +31,8 @@ inherits a corrected sentence without knowing why it changed.
 
 ## Why the log exists
 
-A porting record that only lists conclusions is unfalsifiable. Three of the corrections above (G6's
-ownership, G4's shared/board split, the 5 GiB ceiling) each removed work that would otherwise have been
-started in the wrong place — the first two would have forked shared scripts, the third would have written
-a 6 GiB window that cannot boot. That is the return on measuring before writing.
+A porting record that only lists conclusions is unfalsifiable. The corrections above each changed where
+work went: G6's ownership and G4's shared/board split stopped forks of shared scripts, the 5 GiB ceiling
+stopped a 6 GiB window that the firmware map did not support, and round 8 withdrew that ceiling when the
+unit's own map showed a 9.00 GiB run. That is the return on measuring before writing — including
+measuring again.

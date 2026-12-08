@@ -35,8 +35,9 @@ Read: the DEBUG firmware log on the panel, the UniXNU entry, DarwinBoot's green 
 page (kernel pa, window, video base, EL1, PARange). On the iPadOS 17 port this page reported kernel pa
 `0x8C007C000`, window `0x130000000`, video `0xB8000000` 1080x2400 4320-byte rows.
 
-The window itself is a memory-map question with its own page: [`MEMORY-FUXI.md`](MEMORY-FUXI.md) shows
-why the measured rows allow at most 5.00 GiB and why sheng's 6 GiB macOS window cannot be copied.
+The window itself is a memory-map question with its own page: [`MEMORY-FUXI.md`](MEMORY-FUXI.md)
+records the 2026-12-08 Android map (3 GiB + 6 GiB contiguous, a 9.00 GiB hole-free run) and why the
+DarwinBoot hand-off page, not the Android map, is the authority for the macOS window.
 
 If the ABL answers `Invalid Parameter` the container is v4; if it answers `Load Error` the shim
 advertises a nonzero text offset. Both are settled in `board.toml` already.

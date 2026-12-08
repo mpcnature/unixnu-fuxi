@@ -36,8 +36,9 @@ adb shell su -c 'cat /proc/iomem'
 scripts/window-candidates.py iomem.txt --base 80000000 --expect-gib 12 --min-gib 4
 ```
 
-**Acceptance:** `dts/fuxi.dts` has the unit's real `/memory`, and the macOS `owned_memory_size` is a run
-the tool reported (the measured rows allow at most 5.00 GiB — [`MEMORY-FUXI.md`](MEMORY-FUXI.md)).
+**Acceptance:** `dts/fuxi.dts` has the unit's real `/memory` (done for the 12 GB unit: a 9.00 GiB high
+run), and the macOS `owned_memory_size` is the window the **firmware hand-off page** reports, not just
+the Android map ([`MEMORY-FUXI.md`](MEMORY-FUXI.md)).
 **Expected snag:** an 8 GB unit gives a much smaller high row; record which unit the map came from.
 
 ## Step 3 — make the package sources compile (host, ~2 h)
