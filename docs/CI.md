@@ -81,12 +81,14 @@ read in the artifact.
   `prelinked` keeps the original prelinked `com.apple.kec.corecrypto` as the runtime provider and
   omits only that source entry point. `CONFIG_XNU_SOURCE_CORECRYPTO14=y` still builds the archive for
   the final kernel and the ABI survey.
-- The fork's `build-fileset-release-reference.py` hardcodes
-  `out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree` as its build root, which does not exist on fuxi.
-  This repository ships a copy in `scripts/` with `root = repo`; `unixnu`'s `tree.assemble()` copies the
-  device scripts into the build tree **after** the UniXNU scripts, so the board copy overrides the fork
-  copy without editing a pinned source. The reference lands in `build/xnu/fileset-reference`, where the
-  profile's `--fileset-reference` points.
+- The `fuxi` branch's `build-fileset-release-reference.py` is an older copy: it hardcodes the sheng
+  output tree and lacks the release-link repair. This repository ships the current `UniXNU/UniXNU` main
+  script (byte-for-byte, SHA-256 `a6432f24…`), invoked as `--tree . --lto`. `unixnu`'s `tree.assemble()`
+  copies the device scripts into the build tree **after** the UniXNU scripts, so the board copy
+  overrides the fork copy without editing a pinned source. The upstream script stubs the comparison
+  kernel's weak native hooks and removes forced exports the built objects cannot provide; the older
+  fork copy exited 2 at the release link (run 48349422701). The reference lands in
+  `build/xnu/fileset-reference`, where the profile's `--fileset-reference` points.
 - `build-libpthread-kernel.py` must run before `build-fileset-release-reference.py --lto`; the
   reference script force-loads `build/libpthread-kernel/libpthread_kernel.a`.
 - `macos-15` is not usable for this build yet: its image has Xcode 26.3 / iPhoneOS 26.2, and the
