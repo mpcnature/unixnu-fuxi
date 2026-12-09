@@ -82,10 +82,11 @@ read in the artifact.
   omits only that source entry point. `CONFIG_XNU_SOURCE_CORECRYPTO14=y` still builds the archive for
   the final kernel and the ABI survey.
 - The fork's `build-fileset-release-reference.py` hardcodes
-  `out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree` as its build root. The job creates a symlink at
-  that path pointing at the fuxi build tree, so the reference is built from the fuxi tree and written
-  to `build/xnu/fileset-reference`, where the profile's `--fileset-reference` points. No pinned source
-  is edited.
+  `out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree` as its build root, which does not exist on fuxi.
+  This repository ships a copy in `scripts/` with `root = repo`; `unixnu`'s `tree.assemble()` copies the
+  device scripts into the build tree **after** the UniXNU scripts, so the board copy overrides the fork
+  copy without editing a pinned source. The reference lands in `build/xnu/fileset-reference`, where the
+  profile's `--fileset-reference` points.
 - `build-libpthread-kernel.py` must run before `build-fileset-release-reference.py --lto`; the
   reference script force-loads `build/libpthread-kernel/libpthread_kernel.a`.
 

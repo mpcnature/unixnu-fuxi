@@ -313,19 +313,6 @@ jobs:
           # prepare-xnu-source.py lists Apple sources through the GitHub API; anonymous calls hit the rate limit.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if [ "$PROFILE" = ios27 ]; then
-            # build-fileset-release-reference.py (fork) hardcodes
-            # out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree as its build root. Re-run defconfig
-            # so the tree exists, then point that path at this fuxi tree; the reference is built
-            # from, and written into, the tree the prelink reads (build/xnu/fileset-reference).
-            # No pinned source is edited.
-            ./unixnu defconfig fuxi_ios27_defconfig --device "$RUNNER_TEMP/device" --os "$OS_NAME"
-            tree="$GITHUB_WORKSPACE/unixnu/out/fuxi/$OS_NAME/fuxi_ios27/tree"
-            test -d "$tree" || { echo "::error::build tree $tree is missing"; exit 1; }
-            mkdir -p "$tree/out/sheng/ipados-26.5.2-23F84/sheng_ipados26"
-            ln -sfn "$tree" "$tree/out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree"
-            ls -ld "$tree/out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree"
-          fi
           ./unixnu build kernel --device "$RUNNER_TEMP/device" --os "$OS_NAME"
       - name: Build the payload, the firmware and the boot image
         working-directory: unixnu
