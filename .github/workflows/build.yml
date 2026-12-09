@@ -90,8 +90,9 @@ jobs:
           PY
       - name: Porting record
         run: |
+          repo="${{ inputs.unixnu_repository || 'UniXNU/UniXNU' }}"
           ref="${{ inputs.unixnu_ref }}"
-          git clone --quiet https://github.com/UniXNU/UniXNU.git unixnu
+          git clone --quiet "https://github.com/${repo}.git" unixnu
           git -C unixnu checkout --quiet "${ref:-8542980d02b4d2cc5c32ee3542de1760b2562aac}"
           python3 unixnu/scripts/porting-record.py check --device .
       - name: Install the staged iOS 27 profile
@@ -144,11 +145,12 @@ jobs:
       - name: Checkout UniXNU
         uses: actions/checkout@v4
         with:
-          repository: UniXNU/UniXNU
+          repository: ${{ inputs.unixnu_repository || 'UniXNU/UniXNU' }}
           ref: ${{ env.UNIXNU_REF }}
           path: unixnu
           persist-credentials: false
       - name: Apply the fuxi patches
+        if: ${{ inputs.unixnu_repository != 'OddlyLabs/UniXNU' }}
         run: |
           cd unixnu
           git apply ../device/patches/upstream/0001-bootimg-text-offset-and-payload-in-image.patch

@@ -26,6 +26,7 @@ never the IPSW.
 | `[kernel.prelink] early_security_init` | `com.apple.driver.AppleMobileFileIntegrity=0xfffffe00092329cc` | iPad reference `+0xe7ec` in AMFI `__TEXT_EXEC`, carried to the iPhone kext's segment |
 | `[adt.root.string]` | `model iPhone18,3`, `target-type V57`, `target-sub-type V57AP`, `compatible V57AP` | decoded DeviceTree |
 | `[adt.chosen.*]` | copied from the reference profile | verify against the DeviceTree |
+| `[kernel.prelink] extra_args` | `--fileset-reference build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf`, `--allow-missing` | copied from `ipados-27.0.1-24A446`; `build-fileset-release-reference.py --lto` produces the reference and `fileset-unmapped-call.patch` provides the reporting stub |
 | `[kernel.prelink] roots` | 31 iPadOS 27 bundle ids | all 31 occur in the decoded iPhone kernelcache; the prelink closure is not proven |
 
 ## Resolution check (2026-12-08)

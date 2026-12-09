@@ -140,6 +140,13 @@ carries `[os_overrides."ios-27.0.1-24A446".kernel]` so the kernel uses `os:confi
 status work list is the unfetched source modules (`xnu`, `edk2`, `ShengUfs`, `libdispatch`, …), not a
 profile error.
 
+The first kernel build used the fuxi fork: it compiled and linked with the fork's `ArmCpu` 93a5030,
+then the prelink stopped with `Incomplete pairing: 1964 unresolved references` because the iOS
+profile lacked the reference profile's `[kernel.prelink].extra_args`. The profile now carries
+`--fileset-reference`/`--allow-missing`, and the board builds the fileset reference with
+`build-fileset-release-reference.py --lto`; the unmatched calls go to the
+`fileset-unmapped-call.patch` reporting stub.
+
 Still `REQUIRED` in the draft: only the four `[root]` window digests/UUIDs. They need the
 decrypted OS/SystemOS images (the BuildManifest `Digest` is SHA-384 of the AEA member, not the
 32-byte SHA-256 of the decoded window). The `SystemVolume` and `Cryptex1,SystemVolume` `.root_hash`
