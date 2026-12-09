@@ -1,5 +1,9 @@
 # Handoff: what to do with a Mac and this phone
 
+For the current iOS 27 fork + fileset-prelink build — the one that solves the
+`arm64_platform_sleep_hook` link and the prelink `--allow-missing` gate — start with
+[`LOCAL-MAC-HANDOFF.md`](LOCAL-MAC-HANDOFF.md). This page is the broader path from the older state.
+
 This workspace has no build and no device run behind it. Everything below is unexecuted. The order is
 chosen so that the cheapest decisions come first and the expensive work is not started on a false premise.
 

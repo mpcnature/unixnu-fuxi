@@ -73,7 +73,8 @@ package/                 28 board sources for the source-storage recipe, importe
                          from UniXNU-sheng @ c8f92b2 with SHA-256 pins (see package/PROVENANCE.md)
 docs/                    ROADMAP, GAPS, PORT-PLAN, TREES, BOOT-CHAIN, P1-ARM64E, MEMORY-FUXI,
                          STORAGE-FUXI, PACKAGE-SOURCES, GPU-DISPLAY-FUXI, BASEBAND-FUXI, STATUS,
-                         BRINGUP-CHECKLIST, RUNBOOK, HANDOFF, PRIOR-WORK, TECH-CHAIN, AUDIT-LOG, CI
+                         BRINGUP-CHECKLIST, RUNBOOK, HANDOFF, LOCAL-MAC-HANDOFF, PRIOR-WORK,
+                         TECH-CHAIN, AUDIT-LOG, CI
 scripts/package.sh       the shared packaging script (unmodified; board values live in board.toml)
 scripts/import-generic-sources.py  re-imports and verifies the package sources against their pin
 scripts/audit-board-scripts.py     reports the shared/board split of the 27 build scripts
