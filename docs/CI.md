@@ -89,6 +89,9 @@ read in the artifact.
   profile's `--fileset-reference` points.
 - `build-libpthread-kernel.py` must run before `build-fileset-release-reference.py --lto`; the
   reference script force-loads `build/libpthread-kernel/libpthread_kernel.a`.
+- `macos-15` is not usable for this build yet: its image has Xcode 26.3 / iPhoneOS 26.2, and the
+  ArmDTPlatform archive build passes `-Wno-unnecessary-virtual-specifier` under `-Werror`, which that
+  clang rejects (run 48344573523). Use `macos-26` with Xcode 26.6.
 
 ## Reading a red run
 
