@@ -41,6 +41,37 @@ windows needs macOS `/usr/bin/aea`; that is the later storage gate, not this one
 - The per-unit platform seed (`UNIXNU_UNIQUE_CHIP_ID`) stays in `local.toml`, which is not committed.
 - Disk: ~60 GB free; the fileset reference adds a release build.
 
+## Option: this Mac as a self-hosted GitHub runner
+
+The `build` job accepts `runner=self-hosted`; it then targets `runs-on: [self-hosted, fuxi-mac]`.
+Self-hosted runner minutes are not billed as GitHub Actions minutes — the Mac is the cost.
+
+On the Mac:
+
+```sh
+# 1. Register the runner (the token is short-lived; the Settings page has the exact commands).
+gh api -X POST repos/mpcnature/unixnu-fuxi/actions/runners/registration-token --jq .token
+mkdir -p ~/actions-runner && cd ~/actions-runner
+# download actions-runner-osx-arm64-*.tar.gz from the same Settings page, then:
+./config.sh --url https://github.com/mpcnature/unixnu-fuxi --token <TOKEN> --labels fuxi-mac
+./run.sh
+```
+
+The Mac needs Xcode 26.6 at `/Applications/Xcode_26.6.app` and Homebrew; the workflow installs
+`llvm`, `lld`, `mtools`, `dtc`, `openssl@3` and `unifdef` itself. Keep ~60 GB free.
+
+Dispatch the build on it:
+
+```sh
+gh workflow run build.yml \
+  -f profile=ios27 -f run_27_build=true -f build_baseline=false -f run_boot_chain=false \
+  -f unixnu_repository=OddlyLabs/UniXNU -f unixnu_ref=fuxi \
+  -f runner=self-hosted -f upload_image=true
+```
+
+The job uploads `fuxi-27-build-logs-*` and, when it reaches the boot image,
+`fuxi-27-boot-image-*`; the self-hosted runner does not consume the account's macOS minutes.
+
 ## Checkouts, side by side
 
 ```sh
