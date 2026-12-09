@@ -313,6 +313,19 @@ jobs:
           # prepare-xnu-source.py lists Apple sources through the GitHub API; anonymous calls hit the rate limit.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          if [ "$PROFILE" = ios27 ]; then
+            # build-fileset-release-reference.py (fork) hardcodes
+            # out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree as its build root. Re-run defconfig
+            # so the tree exists, then point that path at this fuxi tree; the reference is built
+            # from, and written into, the tree the prelink reads (build/xnu/fileset-reference).
+            # No pinned source is edited.
+            ./unixnu defconfig fuxi_ios27_defconfig --device "$RUNNER_TEMP/device" --os "$OS_NAME"
+            tree="$GITHUB_WORKSPACE/unixnu/out/fuxi/$OS_NAME/fuxi_ios27/tree"
+            test -d "$tree" || { echo "::error::build tree $tree is missing"; exit 1; }
+            mkdir -p "$tree/out/sheng/ipados-26.5.2-23F84/sheng_ipados26"
+            ln -sfn "$tree" "$tree/out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree"
+            ls -ld "$tree/out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree"
+          fi
           ./unixnu build kernel --device "$RUNNER_TEMP/device" --os "$OS_NAME"
       - name: Build the payload, the firmware and the boot image
         working-directory: unixnu
@@ -347,7 +360,7 @@ jobs:
         if: always() && inputs.upload_image == true
         run: |
           set -euo pipefail
-          test -f ci/boot-image-recipient.pem || { echo "::error::ci/boot-image-recipient.pem is missing"; exit 1; }
+          test -f device/ci/boot-image-recipient.pem || { echo "::error::device/ci/boot-image-recipient.pem is missing"; exit 1; }
           if [ ! -f "$RUNNER_TEMP/image/boot.img" ]; then
             echo "::warning::the build did not produce boot.img; nothing to encrypt"
             exit 0
@@ -356,7 +369,7 @@ jobs:
           openssl rand -hex 32 > "$RUNNER_TEMP/image/aes.key"
           openssl rand -hex 16 > "$RUNNER_TEMP/image/aes.iv"
           cat "$RUNNER_TEMP/image/aes.key" "$RUNNER_TEMP/image/aes.iv" > "$RUNNER_TEMP/image/aes.material"
-          "$OPENSSL" pkeyutl -encrypt -pubin -inkey ci/boot-image-recipient.pem \
+          "$OPENSSL" pkeyutl -encrypt -pubin -inkey device/ci/boot-image-recipient.pem \
             -in "$RUNNER_TEMP/image/aes.material" -out "$RUNNER_TEMP/image/aes.material.enc"
           "$OPENSSL" enc -aes-256-cbc \
             -K "$(cat "$RUNNER_TEMP/image/aes.key")" -iv "$(cat "$RUNNER_TEMP/image/aes.iv")" \
@@ -448,18 +461,27 @@ jobs:
           path: ${{ runner.temp }}/image/boot.json
           if-no-files-found: error
           retention-days: 7
+      - name: Checkout the boot-image recipient public key
+        # The baseline device checkout is the published fork, which has no ci/ directory; take the
+        # key from this repository at the run's SHA.
+        if: inputs.upload_image == true
+        uses: actions/checkout@v4
+        with:
+          path: release-key
+          sparse-checkout: ci
+          persist-credentials: false
       - name: Encrypt the boot image
         # The image embeds the prelinked Apple kernel and the IPSW's device tree members; upload it
         # only through the same AES + RSA envelope the 27 job uses (docs/CI.md).
         if: inputs.upload_image == true
         run: |
           set -euo pipefail
-          test -f ci/boot-image-recipient.pem || { echo "::error::ci/boot-image-recipient.pem is missing"; exit 1; }
+          test -f release-key/ci/boot-image-recipient.pem || { echo "::error::release-key/ci/boot-image-recipient.pem is missing"; exit 1; }
           OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
           openssl rand -hex 32 > "$RUNNER_TEMP/image/aes.key"
           openssl rand -hex 16 > "$RUNNER_TEMP/image/aes.iv"
           cat "$RUNNER_TEMP/image/aes.key" "$RUNNER_TEMP/image/aes.iv" > "$RUNNER_TEMP/image/aes.material"
-          "$OPENSSL" pkeyutl -encrypt -pubin -inkey ci/boot-image-recipient.pem \
+          "$OPENSSL" pkeyutl -encrypt -pubin -inkey release-key/ci/boot-image-recipient.pem \
             -in "$RUNNER_TEMP/image/aes.material" -out "$RUNNER_TEMP/image/aes.material.enc"
           "$OPENSSL" enc -aes-256-cbc \
             -K "$(cat "$RUNNER_TEMP/image/aes.key")" -iv "$(cat "$RUNNER_TEMP/image/aes.iv")" \

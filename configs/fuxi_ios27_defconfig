@@ -13,8 +13,13 @@
 # 27: both sheng 27 configurations select archives explicitly; the arch fragment does it too, but the
 # 27 recipes are written with this set. 17: the arch fragment set it implicitly.
 CONFIG_XNU_BUILD_ARCHIVES=y
-# 27: builds corecrypto from source for the arm64e collection.
-CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+# 27: the source corecrypto archive is built for ABI verification and linked into the final kernel,
+# but the bootstrap development kernel does not link it. In `source` mode prng_random.o still carries
+# source_corecrypto14_bootstrap(), whose corecrypto_kext_start() has no provider at that stage and the
+# bootstrap link fails (CI run 48327940618). `prelinked` keeps the original prelinked
+# com.apple.kec.corecrypto as the runtime provider and omits only the source entry point; the archive
+# build stays enabled below.
+CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"
 CONFIG_XNU_SOURCE_CORECRYPTO14=y
 CONFIG_XNU_SOURCE_PTHREAD=y
 CONFIG_XNU_ARM_DT_PLATFORM=y

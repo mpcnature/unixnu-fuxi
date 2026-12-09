@@ -73,6 +73,22 @@ The resolve step is written to survive failure (`set +e`), so the run always pro
 before the kernel step fails. That file is the list of what does not pin, and it is the first thing to
 read in the artifact.
 
+### iOS 27 kernel inputs (measured on run 48327940618)
+
+- `CONFIG_XNU_CRYPTO_BOOTSTRAP` must be `prelinked` for this fork. With `source`, the bootstrap
+  development kernel compiles `source_corecrypto14_bootstrap()` but the corecrypto archive is linked
+  only into the final kernel, so the bootstrap link fails with `_corecrypto_kext_start` undefined.
+  `prelinked` keeps the original prelinked `com.apple.kec.corecrypto` as the runtime provider and
+  omits only that source entry point. `CONFIG_XNU_SOURCE_CORECRYPTO14=y` still builds the archive for
+  the final kernel and the ABI survey.
+- The fork's `build-fileset-release-reference.py` hardcodes
+  `out/sheng/ipados-26.5.2-23F84/sheng_ipados26/tree` as its build root. The job creates a symlink at
+  that path pointing at the fuxi build tree, so the reference is built from the fuxi tree and written
+  to `build/xnu/fileset-reference`, where the profile's `--fileset-reference` points. No pinned source
+  is edited.
+- `build-libpthread-kernel.py` must run before `build-fileset-release-reference.py --lto`; the
+  reference script force-loads `build/libpthread-kernel/libpthread_kernel.a`.
+
 ## Reading a red run
 
 1. Download `fuxi-27-build-logs-<n>`.
