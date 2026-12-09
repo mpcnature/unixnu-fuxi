@@ -340,14 +340,37 @@ jobs:
           path: ${{ runner.temp }}/logs/*
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload the boot image
-        # Off by default: the image embeds the prelinked Apple kernel. The published fork encrypts its
-        # artifact to an owner key for this reason (ci/boot-image-recipient.pem).
+      - name: Encrypt the boot image
+        # The image embeds the prelinked Apple kernel and IPSW members, so it is never uploaded raw.
+        # A random AES key/IV encrypts the image; the RSA public key encrypts that key material. The
+        # private key stays off GitHub (~/ipsw/boot-image-recipient.key); decrypt steps are in docs/CI.md.
+        if: always() && inputs.upload_image == true
+        run: |
+          set -euo pipefail
+          test -f ci/boot-image-recipient.pem || { echo "::error::ci/boot-image-recipient.pem is missing"; exit 1; }
+          if [ ! -f "$RUNNER_TEMP/image/boot.img" ]; then
+            echo "::warning::the build did not produce boot.img; nothing to encrypt"
+            exit 0
+          fi
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+          openssl rand -hex 32 > "$RUNNER_TEMP/image/aes.key"
+          openssl rand -hex 16 > "$RUNNER_TEMP/image/aes.iv"
+          cat "$RUNNER_TEMP/image/aes.key" "$RUNNER_TEMP/image/aes.iv" > "$RUNNER_TEMP/image/aes.material"
+          "$OPENSSL" pkeyutl -encrypt -pubin -inkey ci/boot-image-recipient.pem \
+            -in "$RUNNER_TEMP/image/aes.material" -out "$RUNNER_TEMP/image/aes.material.enc"
+          "$OPENSSL" enc -aes-256-cbc \
+            -K "$(cat "$RUNNER_TEMP/image/aes.key")" -iv "$(cat "$RUNNER_TEMP/image/aes.iv")" \
+            -in "$RUNNER_TEMP/image/boot.img" -out "$RUNNER_TEMP/image/boot.img.enc"
+          rm -f "$RUNNER_TEMP/image/aes.key" "$RUNNER_TEMP/image/aes.iv" "$RUNNER_TEMP/image/aes.material"
+          ls -l "$RUNNER_TEMP/image"/*.enc
+      - name: Upload the encrypted boot image
         if: always() && inputs.upload_image == true
         uses: actions/upload-artifact@v4
         with:
           name: fuxi-27-boot-image-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/image/boot.img
+          path: |
+            ${{ runner.temp }}/image/boot.img.enc
+            ${{ runner.temp }}/image/aes.material.enc
           if-no-files-found: warn
           retention-days: 7
 
@@ -425,13 +448,31 @@ jobs:
           path: ${{ runner.temp }}/image/boot.json
           if-no-files-found: error
           retention-days: 7
-      - name: Upload the boot image
-        # The image embeds the prelinked Apple kernel and the IPSW's device tree members. Tick
-        # upload_image for a private repository, or encrypt it the way the published fork does.
+      - name: Encrypt the boot image
+        # The image embeds the prelinked Apple kernel and the IPSW's device tree members; upload it
+        # only through the same AES + RSA envelope the 27 job uses (docs/CI.md).
+        if: inputs.upload_image == true
+        run: |
+          set -euo pipefail
+          test -f ci/boot-image-recipient.pem || { echo "::error::ci/boot-image-recipient.pem is missing"; exit 1; }
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+          openssl rand -hex 32 > "$RUNNER_TEMP/image/aes.key"
+          openssl rand -hex 16 > "$RUNNER_TEMP/image/aes.iv"
+          cat "$RUNNER_TEMP/image/aes.key" "$RUNNER_TEMP/image/aes.iv" > "$RUNNER_TEMP/image/aes.material"
+          "$OPENSSL" pkeyutl -encrypt -pubin -inkey ci/boot-image-recipient.pem \
+            -in "$RUNNER_TEMP/image/aes.material" -out "$RUNNER_TEMP/image/aes.material.enc"
+          "$OPENSSL" enc -aes-256-cbc \
+            -K "$(cat "$RUNNER_TEMP/image/aes.key")" -iv "$(cat "$RUNNER_TEMP/image/aes.iv")" \
+            -in "$RUNNER_TEMP/image/boot.img" -out "$RUNNER_TEMP/image/boot.img.enc"
+          rm -f "$RUNNER_TEMP/image/aes.key" "$RUNNER_TEMP/image/aes.iv" "$RUNNER_TEMP/image/aes.material"
+          ls -l "$RUNNER_TEMP/image"/*.enc
+      - name: Upload the encrypted boot image
         if: inputs.upload_image == true
         uses: actions/upload-artifact@v4
         with:
           name: fuxi-ipados17-boot-image-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/image/boot.img
+          path: |
+            ${{ runner.temp }}/image/boot.img.enc
+            ${{ runner.temp }}/image/aes.material.enc
           if-no-files-found: error
           retention-days: 7

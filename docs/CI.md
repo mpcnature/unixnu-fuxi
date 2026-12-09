@@ -43,9 +43,19 @@ GitHub → Actions → **Build** → *Run workflow*, then:
 - `build_baseline`: keep `true` for the first run — it produces a bootable image even while the 27 job
   fails;
 - `upload_image`: `false` by default. The boot image embeds the prelinked Apple kernel and the IPSW
-  members, so it carries Apple-derived material. The published fork encrypts its artifact to an owner
-  key for exactly this reason (`ci/boot-image-recipient.pem`, AES-256-CBC + RSA-OAEP). Turn the input on
-  for a private repository; for a public one, prefer encrypting it the same way.
+  members, so the job never uploads it raw. It encrypts the image with a random AES-256-CBC key/IV and
+  encrypts that key material with the RSA public key in `ci/boot-image-recipient.pem`; the artifact
+  holds `boot.img.enc` and `aes.material.enc`. The private key stays with the owner, outside the
+  repository. Decrypt after downloading both files:
+
+  ```sh
+  openssl pkeyutl -decrypt -inkey boot-image-recipient.key -in aes.material.enc -out aes.material
+  openssl enc -d -aes-256-cbc -K "$(sed -n 1p aes.material)" -iv "$(sed -n 2p aes.material)" \
+    -in boot.img.enc -out boot.img
+  ```
+
+  Keep the private key off shared machines. If it is lost, regenerate the pair and commit only the
+  public half; old artifacts can no longer be decrypted.
 
 ## How the job handles the incomplete board
 
