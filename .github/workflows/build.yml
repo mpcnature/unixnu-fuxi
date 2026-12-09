@@ -25,6 +25,9 @@ on:
       unixnu_ref:
         description: UniXNU ref (upstream; the fuxi patches are applied on top)
         default: 8542980d02b4d2cc5c32ee3542de1760b2562aac
+      unixnu_repository:
+        description: UniXNU repository (OddlyLabs/UniXNU branch fuxi has the fuxi components)
+        default: UniXNU/UniXNU
       uefi_ref:
         description: OddlyLabs/uefi-fuxi ref (the only checkout with the fuxi platform)
         default: c5793bc2c60a2e2f5d9fbaad8717ed3f2736bfd2
@@ -222,12 +225,13 @@ jobs:
       - name: Checkout UniXNU
         uses: actions/checkout@v4
         with:
-          repository: UniXNU/UniXNU
+          repository: ${{ inputs.unixnu_repository || 'UniXNU/UniXNU' }}
           ref: ${{ env.UNIXNU_REF }}
           path: unixnu
           submodules: recursive
           persist-credentials: false
       - name: Apply the fuxi patches
+        if: ${{ inputs.unixnu_repository != 'OddlyLabs/UniXNU' }}
         run: |
           cd unixnu
           git apply ../device/patches/upstream/0001-bootimg-text-offset-and-payload-in-image.patch
