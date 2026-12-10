@@ -316,8 +316,14 @@ jobs:
           ./unixnu build kernel --device "$RUNNER_TEMP/device" --os "$OS_NAME"
       - name: Build the payload, the firmware and the boot image
         working-directory: unixnu
+        env:
+          # The per-unit platform seed stays a repository secret; the bring-up value is the same
+          # fallback the baseline job uses while this phone's own seed is not set.
+          SEED: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
         run: |
-          ./unixnu build payload --device "$RUNNER_TEMP/device" --os "$OS_NAME" --uefi "$GITHUB_WORKSPACE/uefi-fuxi"
+          seed="${SEED:-0x0123456789abcdef}"
+          ./unixnu build payload --device "$RUNNER_TEMP/device" --os "$OS_NAME" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" \
+            --unique-chip-id "$seed"
           ./unixnu build firmware --device "$RUNNER_TEMP/device" --os "$OS_NAME" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG
           mkdir -p "$RUNNER_TEMP/image"
           ./unixnu bootimg --device "$RUNNER_TEMP/device" --os "$OS_NAME" --uefi "$GITHUB_WORKSPACE/uefi-fuxi" --target DEBUG \
