@@ -1,0 +1,116 @@
+# Codemagic CI fallback for the iOS 27 fuxi build.
+#
+# The build is the same shell sequence as .github/workflows/build.yml's `build` job, but it runs on
+# Codemagic's Apple-silicon macOS instance instead of GitHub's capacity-constrained macos-26 pool.
+# Nothing here flashes the phone; the artifact is an encrypted boot image for `fastboot boot`.
+#
+# One-time setup in Codemagic:
+#   1. Add this GitHub repository as an app and select this file (`codemagic.yaml`).
+#   2. Start the workflow manually (no triggering is configured).
+#   3. Optional environment variables:
+#        UNIXNU_UNIQUE_CHIP_ID  per-unit platform seed; the bring-up fallback is used when absent.
+#        GITHUB_TOKEN           a read-only GitHub token for prepare-xnu-source.py's API listing.
+#   4. Keep the iOS 27 profile's macOS instance on Xcode 26.6 (the SDK is iPhoneOS 26.5; older
+#      Xcode fails the ArmDTPlatform archive build, as macos-15's Xcode 26.3 did).
+#
+# The boot image embeds the prelinked Apple kernel, so only the encrypted form is published. The
+# private key stays with the owner (boot-image-recipient.key); the public key is ci/ in this repo.
+
+workflows:
+  ios27-fuxi:
+    name: fuxi iOS 27 kernel, payload and boot image
+    # If this instance name is retired, pick the current Apple-silicon macOS instance in the UI.
+    instance_type: mac_mini_m2
+    max_build_duration: 150
+    environment:
+      xcode: "26.6"
+      vars:
+        UEFI_REF: c5793bc2c60a2e2f5d9fbaad8717ed3f2736bfd2
+        UNIXNU_REF: fuxi
+    scripts:
+      - name: Install host tools
+        script: |
+          set -euo pipefail
+          brew install llvm lld mtools dtc openssl@3
+          command -v unifdef >/dev/null || brew install unifdef
+          echo "export PATH=\"$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$PATH\"" >> "$CM_ENV"
+          dtc --version
+
+      - name: Check out UniXNU and the fuxi firmware
+        script: |
+          set -euo pipefail
+          mkdir -p "$CM_BUILD_DIR/work"
+          cd "$CM_BUILD_DIR/work"
+          rm -rf unixnu uefi-fuxi
+          git clone --recursive --branch "$UNIXNU_REF" https://github.com/OddlyLabs/UniXNU.git unixnu
+          git clone https://github.com/OddlyLabs/uefi-fuxi.git uefi-fuxi
+          cd uefi-fuxi
+          git checkout "$UEFI_REF"
+          git submodule update --init --recursive
+
+      - name: Prepare the device copy and install the iOS 27 profile
+        script: |
+          set -euo pipefail
+          # The committed board keeps example = true; flip the flag only in this build copy.
+          device="$CM_BUILD_DIR/device"
+          rm -rf "$device"
+          rsync -a --exclude .git --exclude work --exclude device --exclude artifacts \
+            "$CM_BUILD_DIR/" "$device/"
+          sed -i '' 's/^example = true$/example = false/' "$device/board.toml"
+          grep -n '^example' "$device/board.toml"
+
+          cp -R "$device/docs/G1-PROFILE/ios-27.0.1-24A446" "$CM_BUILD_DIR/work/unixnu/profiles/os/"
+          # Storage-disabled first kernel: CONFIG_XNU_OWNER_* is off, and the UUIDs are REQUIRED until
+          # the AEA windows are decrypted; empty them so the builder does not pass "REQUIRED".
+          sed -i '' 's/^os_volume_uuid = .*/os_volume_uuid = ""/; s/^systemos_volume_uuid = .*/systemos_volume_uuid = ""/' \
+            "$CM_BUILD_DIR/work/unixnu/profiles/os/ios-27.0.1-24A446/profile.toml"
+          grep -n 'volume_uuid' "$CM_BUILD_DIR/work/unixnu/profiles/os/ios-27.0.1-24A446/profile.toml"
+
+      - name: Build the kernel
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/work/unixnu"
+          device="$CM_BUILD_DIR/device"
+          ./unixnu defconfig fuxi_ios27_defconfig --device "$device" --os ios-27.0.1-24A446
+          ./unixnu status --device "$device" --os ios-27.0.1-24A446 --json > "$CM_BUILD_DIR/status.json" || true
+          export GITHUB_TOKEN="${GITHUB_TOKEN:-}"
+          ./unixnu build kernel --device "$device" --os ios-27.0.1-24A446
+
+      - name: Build the payload, firmware and boot image
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/work/unixnu"
+          device="$CM_BUILD_DIR/device"
+          uefi="$CM_BUILD_DIR/work/uefi-fuxi"
+          seed="${UNIXNU_UNIQUE_CHIP_ID:-0x0123456789abcdef}"
+          mkdir -p "$CM_BUILD_DIR/artifacts"
+          ./unixnu build payload --device "$device" --os ios-27.0.1-24A446 --uefi "$uefi" \
+            --unique-chip-id "$seed"
+          ./unixnu build firmware --device "$device" --os ios-27.0.1-24A446 --uefi "$uefi" --target DEBUG
+          ./unixnu bootimg --device "$device" --os ios-27.0.1-24A446 --uefi "$uefi" --target DEBUG \
+            --dtb "$uefi/Platforms/Xiaomi/fuxiPkg/FdtBlob/sm8550-xiaomi-fuxi.dtb" \
+            -o "$CM_BUILD_DIR/artifacts/boot.img"
+          cat "$CM_BUILD_DIR/artifacts/boot.json" 2>/dev/null || true
+
+      - name: Encrypt the boot image
+        script: |
+          set -euo pipefail
+          # The image embeds the prelinked Apple kernel; publish only the AES+RSA envelope.
+          device="$CM_BUILD_DIR/device"
+          out="$CM_BUILD_DIR/artifacts"
+          test -f "$device/ci/boot-image-recipient.pem"
+          openssl_bin="$(brew --prefix openssl@3)/bin/openssl"
+          openssl rand -hex 32 > "$out/aes.key"
+          openssl rand -hex 16 > "$out/aes.iv"
+          cat "$out/aes.key" "$out/aes.iv" > "$out/aes.material"
+          "$openssl_bin" pkeyutl -encrypt -pubin -inkey "$device/ci/boot-image-recipient.pem" \
+            -in "$out/aes.material" -out "$out/aes.material.enc"
+          "$openssl_bin" enc -aes-256-cbc \
+            -K "$(cat "$out/aes.key")" -iv "$(cat "$out/aes.iv")" \
+            -in "$out/boot.img" -out "$out/boot.img.enc"
+          rm -f "$out/boot.img" "$out/aes.key" "$out/aes.iv" "$out/aes.material"
+          ls -l "$out"/*.enc
+
+    artifacts:
+      - artifacts/*.enc
+      - status.json

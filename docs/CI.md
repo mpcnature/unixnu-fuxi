@@ -99,6 +99,15 @@ read in the artifact.
   step died with `ValueError: invalid literal for int() with base 16: 'Symbols'` (run 48563149718).
   `scripts/` carries the fork script with a guarded `int(parts[0], 16)`; the device copy overrides it.
 
+## Codemagic fallback
+
+GitHub's `macos-26` standard pool is capacity-constrained and has cancelled several dispatches before
+they started ("The job was not acquired by Runner..."). [`codemagic.yaml`](../codemagic.yaml) runs the
+same kernel/payload/firmware/bootimg sequence on a Codemagic Apple-silicon instance with Xcode 26.6.
+Connect the repository as a Codemagic app, start the `ios27-fuxi` workflow manually, and optionally set
+`UNIXNU_UNIQUE_CHIP_ID` and `GITHUB_TOKEN` in the app's environment. The workflow publishes only the
+encrypted `boot.img.enc`/`aes.material.enc` and `status.json`.
+
 ## Reading a red run
 
 1. Download `fuxi-27-build-logs-<n>`.
