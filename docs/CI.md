@@ -94,6 +94,10 @@ read in the artifact.
 - `macos-15` is not usable for this build yet: its image has Xcode 26.3 / iPhoneOS 26.2, and the
   ArmDTPlatform archive build passes `-Wno-unnecessary-virtual-specifier` under `-Werror`, which that
   clang rejects (run 48344573523). Use `macos-26` with Xcode 26.6.
+- The fork's `patch-xnu-entry-probe.py` parses `llvm-nm` output as `address type name` without
+  checking the address. On the fileset kernel `llvm-nm` also prints a `Symbols:` header, so the payload
+  step died with `ValueError: invalid literal for int() with base 16: 'Symbols'` (run 48563149718).
+  `scripts/` carries the fork script with a guarded `int(parts[0], 16)`; the device copy overrides it.
 
 ## Reading a red run
 
