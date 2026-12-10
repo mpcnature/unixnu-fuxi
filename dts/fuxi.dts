@@ -5,11 +5,13 @@
 // against the same SM8550 v2 (soc_id 519) DTSI as sheng. Only differences from sheng are called out;
 // everything unmarked matches sheng because the two boards are the same SoC.
 //
-// STATE: /memory is the measured map of the 12 GB unit (Android 16 OS3.0.310.0.WMCCNXM,
-// 2026-12-08), not the old 2 GiB placeholder. The 3 GiB + 6 GiB high rows are contiguous
-// (0x8C0000000..0xB00000000); the top 0.337 GiB is reserved (high_reserved), leaving 8.663 GiB
-// usable. The UEFI firmware map still has to confirm the DarwinBoot window
-// (evidence/2026-12-08-fuxi-memory.md, docs/GAPS.md G2).
+// STATE: /memory is the DarwinBoot hand-off window, not the full DRAM map. The ADT generator
+// requires exactly one contiguous range, and 2 GiB at 0x80000000 is the window the
+// 17-generation fuxi port (OddlyLabs/unixnu-fuxi @ 78f30b6) booted to bsd_init and the
+// root-device wait with on this phone. The measured 12 GB map (9 GiB contiguous high run,
+// 8.663 GiB usable after the reserved tail) stays in evidence/2026-12-08-fuxi-memory.md and
+// docs/MEMORY-FUXI.md; [payload.adt] owned_memory_size is the separate 4.75 GiB DarwinBoot
+// window, unchanged. The firmware hand-off page still has to confirm the window (GAPS G2).
 /dts-v1/;
 /include/ "sm8550.dtsi"
 
@@ -17,54 +19,19 @@
     model = "Xiaomi 13";
     compatible = "xiaomi,fuxi", "qcom,sm8550";
 
-    // Measured /proc/device-tree/memory on the 12 GB unit, 2026-12-08. The stock node has a
-    // zero-size 0xd8800000 pair; it is omitted. Rows 7 and 8 are contiguous and make the 9 GiB
-    // high window that window-candidates.py reports (evidence/2026-12-08-fuxi-memory.md).
+    // One contiguous DarwinBoot window: the 17-generation fuxi port's device-verified 2 GiB.
+    // The full 12 GB map is measurement data, not the hand-off contract (see the header).
     memory@80000000 {
         device_type = "memory";
-        reg = <0 0x80000000 0 0xe00000>;
-    };
-    memory@811d0000 {
-        device_type = "memory";
-        reg = <0 0x811d0000 0 0x56e30000>;
-    };
-    memory@d8140000 {
-        device_type = "memory";
-        reg = <0 0xd8140000 0 0x20000>;
-    };
-    memory@e7cb0000 {
-        device_type = "memory";
-        reg = <0 0xe7cb0000 0 0x18350000>;
-    };
-    memory@880000000 {
-        device_type = "memory";
-        reg = <0x08 0x80000000 0 0x39d00000>;
-    };
-    memory@8c0000000 {
-        device_type = "memory";
-        reg = <0x08 0xc0000000 0 0xc0000000>;
-    };
-    memory@980000000 {
-        device_type = "memory";
-        reg = <0x09 0x80000000 0x01 0x80000000>;
-    };
-    memory@8b9f00000 {
-        device_type = "memory";
-        reg = <0x08 0xb9f00000 0 0x1e00000>;
+        reg = <0 0x80000000 0 0x80000000>;
     };
 
     reserved-memory {
         #address-cells = <2>;
         #size-cells = <2>;
         ranges;
-        // Measured: the DTS reserved-memory nodes do not overlap the high run, but the iomem
-        // reserved children do. The top 0.337 GiB (0xAEA700000..0xAFFFFEFFF) is one conservative
-        // no-map node; a 6 GiB window ends at 0xA40000000. The remaining low carveouts still have
-        // to be copied from /proc/device-tree/reserved-memory (G2).
-        high_reserved: reserved@aea700000 {
-            reg = <0x0a 0xea700000 0x00 0x158ff000>;
-            no-map;
-        };
+        // The measured high-run tail (0xAEA700000..) is outside the 2 GiB hand-off window and is
+        // recorded in evidence/2026-12-08-fuxi-memory.md, not as a reserved-memory node here.
         // Official DT /reserved-memory/splash_region and the firmware's "Display Reserved" region;
         // identical on sheng. The firmware keeps the panel scanning out until the kernel takes over.
         splash_region: framebuffer@b8000000 {

@@ -84,8 +84,13 @@ The Android map has an 8.663 GiB usable hole-free **hardware** run, but the curr
 
 ## Where the number goes
 
+- `dts/fuxi.dts` `/memory` — the ADT hand-off input, and it must be **one contiguous range**: the
+  generator rejects anything else with `ADT handoff requires one contiguous DRAM range` (CI run
+  48584491782). It carries the 17 port's device-verified 2 GiB at `0x80000000`, not the full 12 GB
+  measurement; the full map above stays measurement data.
 - `[payload.adt] owned_memory_size` — the iPadOS window, currently `0x130000000` (4.75 GiB, measured on
-  the 17 port and inside either reading); keep it.
+  the 17 port and inside either reading); keep it. The 17 port booted to bsd_init with this pair
+  (2 GiB DTS node + 4.75 GiB owned size).
 - `[os_overrides."macos-27.3-26C5035r".payload.adt] owned_memory_size` — still `REQUIRED` until the
   DarwinBoot hand-off page reports the firmware window. The Android map makes 6 GiB plausible, but the
   firmware map is what XNU receives.
